@@ -2,6 +2,9 @@
   "id": 9,
   "name": "하늘",
   "texture": "9.png",
+  "body": {
+    "build": 2
+  },
   "accessories": [
     {
       "itemId": "sword_99",

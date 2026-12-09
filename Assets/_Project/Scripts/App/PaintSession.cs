@@ -19,6 +19,7 @@ namespace Wonju.PaintApp
         [SerializeField] private ScanLibrary _scans;
         [SerializeField] private AccessoryRig _rig;
         [SerializeField] private DecorateController _decorate;
+        [SerializeField] private BodyShaper _body;
 
         readonly InputAction resetKey = new("ResetRound", InputActionType.Button, "<Keyboard>/r");
         readonly InputAction quitKey = new("Quit", InputActionType.Button, "<Keyboard>/q");
@@ -83,6 +84,7 @@ namespace Wonju.PaintApp
             if (uploading) return;
             controller.ResetSession();
             if (_decorate != null) _decorate.ResetSession();
+            if (_body != null) _body.ResetSession();
             tools.ResetToDefaults();
             orbit.ResetView();
             ui.ResetRound();
@@ -124,7 +126,7 @@ namespace Wonju.PaintApp
             }));
         }
 
-        /// <summary>규약 JSON(Contract/CONTRACT.md). 별명을 비우면 "7번"처럼 번호로, 장식은 씬의 AccessoryRig에서 가져옵니다.</summary>
+        /// <summary>규약 JSON(Contract/CONTRACT.md). 별명을 비우면 "7번"처럼 번호로, 장식은 씬의 AccessoryRig, 체형은 BodyShaper에서 가져옵니다.</summary>
         CharacterData BuildCharacter(string nickName)
         {
             int id = config.Id;
@@ -133,6 +135,7 @@ namespace Wonju.PaintApp
                 id = id,
                 name = string.IsNullOrEmpty(nickName) ? $"{id}번" : nickName,
                 texture = CharacterData.TextureFileName(id),
+                body = new BodyData { build = _body != null ? (float)System.Math.Round(_body.Build, 2) : 0f },
             };
 
             var rig = FindAnyObjectByType<AccessoryRig>();

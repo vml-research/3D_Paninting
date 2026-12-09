@@ -11,9 +11,19 @@ namespace Wonju.CharacterShared
         public string name = "";
         public string texture = "";
         public List<AccessoryEntry> accessories = new();
+        public BodyData body = new();           // JSON에 없으면 보통 체형
 
         public static string TextureFileName(int id) => $"{id}.png";
         public static string JsonFileName(int id) => $"{id}.json";
+    }
+
+    /// <summary>체형. build는 -1(날씬) ~ 0(보통) ~ 1(통통). 적용은 CharacterBody.Apply.</summary>
+    [Serializable]
+    public class BodyData
+    {
+        public float build;
+
+        public BodyData Clone() => new() { build = build };
     }
 
     /// <summary>장식 하나. pos·rot·scale은 bone 기준 로컬 값입니다.</summary>

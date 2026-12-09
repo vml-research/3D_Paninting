@@ -16,6 +16,8 @@ MAX_SCAN_ACCESSORIES = 2
 MAX_NAME_LENGTH = 8
 TEXTURE_SIZES = (1024, 2048)
 SCAN_FILE_PATTERN = re.compile(r"^scans/[A-Za-z0-9_-]{1,64}\.glb$")
+MIN_BUILD = -1.0  # 체형 build: -1 날씬 ~ 0 보통 ~ 1 통통 (C# CharacterBody)
+MAX_BUILD = 1.0
 
 # C# CharacterContract.IssueCode와 같은 이름
 BAD_ID = "BadId"
@@ -28,6 +30,7 @@ BAD_SCALE = "BadScale"
 BAD_SCAN_FILE = "BadScanFile"
 TOO_MANY_SCANS = "TooManyScans"
 TOO_MANY_ACCESSORIES = "TooManyAccessories"
+BAD_BODY = "BadBody"
 UNKNOWN_SCAN = "UnknownScan"  # 서버 전용: 등록되지 않은 스캔 (C#에는 없음, Quest는 GLB를 못 받으면 건너뜀)
 
 
@@ -63,7 +66,8 @@ def sanitize(
     is_known_bone: Callable[[str], bool],
     is_known_scan: Callable[[dict[str, Any]], bool] | None = None,
 ) -> Result:
-    """규약대로 정리한 사본과 문제 목록. 장식: ① 잘못된 항목 버림 ② 스캔 앞에서 2개 ③ 전체 앞에서 5개.
+    """규약대로 정리한 사본과 문제 목록. 체형: build가 -1~1 숫자가 아니면 보통(0)으로 둠.
+    장식: ① 잘못된 항목 버림 ② 스캔 앞에서 2개 ③ 전체 앞에서 5개.
     is_known_scan을 주면(서버) 형식이 맞아도 등록되지 않은 스캔 장식을 ①에서 버립니다."""
     issues: list[Issue] = []
     character_id = data.get("id", 0)
@@ -75,6 +79,14 @@ def sanitize(
     texture = data.get("texture") or ""
     if texture != texture_file_name(character_id if isinstance(character_id, int) else 0):
         issues.append(Issue(BAD_TEXTURE, -1, f"texture는 '{texture_file_name(character_id)}'여야 합니다: {texture!r}"))
+    build = 0.0
+    body = data.get("body")
+    if body is not None:
+        value = body.get("build", 0.0) if isinstance(body, dict) else None
+        if _is_number(value) and MIN_BUILD <= value <= MAX_BUILD:
+            build = float(value)
+        else:
+            issues.append(Issue(BAD_BODY, -1, f"body.build는 {MIN_BUILD}~{MAX_BUILD} 숫자여야 합니다: {body!r}"))
 
     valid: list[tuple[int, dict[str, Any]]] = []
     for index, entry in enumerate(data.get("accessories") or []):
@@ -101,7 +113,7 @@ def sanitize(
             continue
         kept.append(_copy(entry))
 
-    return Result({"id": character_id, "name": name, "texture": texture, "accessories": kept}, issues)
+    return Result({"id": character_id, "name": name, "texture": texture, "accessories": kept, "body": {"build": build}}, issues)
 
 
 def _source(entry: dict[str, Any]) -> str:

@@ -30,6 +30,7 @@ namespace Wonju.CharacterShared
             BadScanFile,
             TooManyScans,
             TooManyAccessories,
+            BadBody,
         }
 
         /// <summary>문제 하나. index는 원래 accessories 배열에서의 위치(장식 문제가 아니면 -1).</summary>
@@ -51,7 +52,7 @@ namespace Wonju.CharacterShared
 
         /// <summary>
         /// 규약대로 정리한 사본과 문제 목록을 돌려줍니다. 원본은 바꾸지 않습니다.
-        /// 장식: ① 잘못된 항목 버림 ② 스캔은 앞에서 2개 ③ 전체는 앞에서 5개.
+        /// 체형: build가 -1~1을 벗어나면 보통(0)으로 둠. 장식: ① 잘못된 항목 버림 ② 스캔은 앞에서 2개 ③ 전체는 앞에서 5개.
         /// isKnownItem은 기본 장식 ID만 판정합니다 (스캔 장식은 file 형식으로 판정).
         /// </summary>
         public static CharacterData Sanitize(CharacterData data, Func<string, bool> isKnownItem, Func<string, bool> isKnownBone, List<Issue> issues)
@@ -69,6 +70,13 @@ namespace Wonju.CharacterShared
                 issues.Add(new Issue(IssueCode.BadName, -1, $"name은 1~{MaxNameLength}자여야 합니다: '{result.name}'"));
             if (result.texture != CharacterData.TextureFileName(data.id))
                 issues.Add(new Issue(IssueCode.BadTexture, -1, $"texture는 '{CharacterData.TextureFileName(data.id)}'여야 합니다: '{result.texture}'"));
+            if (data.body != null)
+            {
+                if (CharacterBody.IsValidBuild(data.body.build))
+                    result.body.build = data.body.build;
+                else
+                    issues.Add(new Issue(IssueCode.BadBody, -1, $"body.build는 {CharacterBody.MinBuild}~{CharacterBody.MaxBuild}여야 합니다: {data.body.build}"));
+            }
 
             var valid = new List<(int index, AccessoryEntry entry)>();
             var source = data.accessories ?? new List<AccessoryEntry>();

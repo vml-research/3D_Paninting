@@ -9,7 +9,7 @@
 ## 캐릭터 1명 = `{id}.png` + `{id}.json`
 
 ### 텍스처 `{id}.png`
-- 모든 캐릭터가 같은 모델, 같은 UV 레이아웃을 쓴다.
+- 모든 캐릭터가 같은 모델, 같은 UV 레이아웃을 쓴다. 체형(`body`)은 같은 모델의 블렌드셰이프로만 바꾸므로 UV·본은 그대로다.
 - 1024×1024 (최대 2048×2048), PNG, sRGB.
 
 ### 정보 `{id}.json`
@@ -18,6 +18,7 @@
   "id": 7,
   "name": "민수",
   "texture": "7.png",
+  "body": { "build": 0.5 },
   "accessories": [
     { "itemId": "hat_01", "bone": "Head", "pos": [0, 0.12, 0], "rot": [0, 0, 0], "scale": 1.0 },
     { "itemId": "scan_ab12", "source": "scan", "file": "scans/ab12.glb",
@@ -31,6 +32,7 @@
 | `id` | 1 이상의 정수. 학생 PC 번호. 파일 이름은 앞자리 0 없이 `7.png` |
 | `name` | 별명, 1~8자. VR에서 다른 학생에게 보임 |
 | `texture` | `{id}.png` |
+| `body.build` | 체형, -1(날씬) ~ 0(보통) ~ 1(통통) 숫자. `body`를 생략하면 0. 적용은 공유 패키지 `CharacterBody.Apply(renderer, build)` |
 | `accessories[].itemId` | 기본 장식은 `AccessoryDatabase`의 ID, 스캔 장식은 `scan_` + 서버가 만든 ID |
 | `accessories[].source` | `"builtin"`(생략 가능) 또는 `"scan"` |
 | `accessories[].file` | 스캔 장식만. `scans/{파일}.glb` |
@@ -43,6 +45,7 @@
 
 받는 쪽은 아래 순서로 처리하고, 버린 항목마다 경고 로그만 남긴다 (크래시 없음).
 
+0. `body.build`가 -1~1 숫자가 아니면 보통(0)으로 바꾼다 (`BadBody`, 업로드는 받음).
 1. 잘못된 항목을 버린다: 알 수 없는 `itemId`·`bone`, 숫자 3개가 아닌 `pos`·`rot`, 0 이하 `scale`, `scans/*.glb`가 아닌 스캔 `file`
 2. 남은 항목 중 스캔 장식은 앞에서부터 **2개**까지만 남긴다.
 3. 남은 항목 전체를 앞에서부터 **5개**까지만 남긴다 (스캔 2개도 이 5개에 포함).
@@ -66,6 +69,7 @@
 | 장식 모델·ID 목록 | 공유 패키지 `com.wonju.character-shared`의 `AccessoryDatabase`를 두 앱이 함께 사용 (VR 앱은 `file:` 경로로 이 패키지를 참조) |
 | 붙일 수 있는 본 | `Head`, `Chest`, `Hips`, `Left_Hand_Socket`, `Right_Hand_Socket` |
 | 캐릭터 크기 | VR에서는 루트 스케일로 키우고, 본 기준 값은 그대로 (VR 앱 `AvatarBody`가 머리 높이에 맞춰 조절) |
+| 체형 | 공유 패키지 `Character.prefab`의 메시(`Models/CharacterBody.asset`)에 블렌드셰이프 `Slim`·`Chubby`. 관절 위치는 그대로라 장식 배치와 키 맞춤은 체형과 무관. 두 앱 모두 `CharacterBody.Apply`로 적용 (VR 앱: 캐릭터 JSON을 읽은 뒤 `Sanitize` 결과의 `body.build`로 호출) |
 | 별명 | 색칠 앱 보내기 창에서 입력 (1~8자), 비우면 `{id}번` |
 
 ## 기본 장식 ID

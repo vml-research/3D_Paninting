@@ -107,6 +107,16 @@ def test_server_stores_sanitized_json(client):
     assert len(client.get("/characters/8.json").json()["accessories"]) == 5
 
 
+def test_server_stores_body_and_resets_bad_body(client):
+    """체형은 그대로 저장하고, 범위를 벗어나면 보통(0)으로 저장하며 경고만 돌려줍니다."""
+    assert upload_character(client, 7, sample("7.json")).status_code == 200
+    assert client.get("/characters/7.json").json()["body"] == {"build": 0.6}
+    res = upload_character(client, 9, sample("9.json"))
+    assert res.status_code == 200
+    assert res.json()["warnings"][0]["code"] == "BadBody"
+    assert client.get("/characters/9.json").json()["body"] == {"build": 0.0}
+
+
 @pytest.mark.parametrize("data, png, reason", [
     (character(7, name="이름이너무너무길어요"), None, "name"),
     ({**character(7), "texture": "seven.png"}, None, "texture"),

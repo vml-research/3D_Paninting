@@ -21,7 +21,8 @@
         "wand_01",
         "scan_ab12"
       ],
-      "issues": []
+      "issues": [],
+      "build": 0.6
     },
     {
       "file": "8.json",
@@ -41,7 +42,8 @@
           "code": "TooManyAccessories",
           "index": 6
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "9.json",
@@ -49,6 +51,10 @@
         "hat_01"
       ],
       "issues": [
+        {
+          "code": "BadBody",
+          "index": -1
+        },
         {
           "code": "UnknownItem",
           "index": 0
@@ -65,7 +71,8 @@
           "code": "BadScale",
           "index": 3
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "10.json",
@@ -85,7 +92,8 @@
           "code": "TooManyAccessories",
           "index": 6
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "12.json",
@@ -103,7 +111,8 @@
           "code": "BadScanFile",
           "index": 0
         }
-      ]
+      ],
+      "build": 0.0
     }
   ]
 }

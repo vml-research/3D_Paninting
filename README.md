@@ -43,8 +43,18 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
    - `겹침`이 0%에 가까워야 합니다. 겹치면 한 곳을 칠할 때 다른 곳도 칠해지므로 모델의 UV를 고쳐야 합니다.
    - 부위별 면적이 0%인 부위가 있으면 본 이름이 `CharacterParts.FromBoneName` 규칙과 맞는지 확인합니다.
    - `Temp/CharacterBake/uv_overlap.png`에서 UV 배치를 눈으로 확인합니다 (빨강 = 겹침).
-3. `Runtime/Prefabs/Character.prefab`을 열어 머티리얼이 `CharacterPaint`인지 확인하고 Play로 칠해 봅니다.
-4. 캐릭터가 +Z를 보고 서 있지 않으면 FBX 임포트 설정이나 프리팹 회전을 고칩니다.
+3. 메뉴 **Tools > Character > Bake Body Shapes** 실행 → 체형 메시 `Runtime/Models/CharacterBody.asset`을 다시 만들고 프리팹에 연결합니다 (아래 "체형").
+4. `Runtime/Prefabs/Character.prefab`을 열어 머티리얼이 `CharacterPaint`인지 확인하고 Play로 칠해 봅니다.
+5. 캐릭터가 +Z를 보고 서 있지 않으면 FBX 임포트 설정이나 프리팹 회전을 고칩니다.
+
+## 체형
+
+왼쪽 막대의 **체형** 모드에서 체형 1~5를 고릅니다 (체형 3이 기본, 1로 갈수록 가늘고 5로 갈수록 두툼함). 몸에 대한 평가로 들리지 않도록 번호로만 부릅니다. 보내기 JSON의 `body.build`(-1~1)로 VR 앱에 전달됩니다 ([규약](Contract/CONTRACT.md)).
+
+- 캐릭터 메시에 블렌드셰이프 `Slim`·`Chubby` 두 개를 넣고, 두 앱 모두 `CharacterBody.Apply(renderer, build)`로 적용합니다.
+- 셰이프는 관절 위치·UV를 바꾸지 않습니다. 그래서 그림, 부위 마스크, 장식 자리, VR 애니메이션은 체형과 상관없이 그대로 맞습니다. 머리도 고정이라 모자·안경이 뜨거나 묻히지 않습니다.
+- **Bake Body Shapes**는 FBX에 `Slim`·`Chubby` 셰이프가 있으면 그대로 쓰고, 없으면 본 축에서 바깥으로 밀어 계산합니다. 모양을 직접 다듬으려면 Blender에서 같은 이름의 Shape Key를 만들어 FBX로 내보낸 뒤 메뉴를 다시 실행합니다. 계산값의 부위별 세기는 `CharacterBodyBaker.Gain`에서 조절합니다.
+- 체형을 바꾸면 칠하기 판정 메시도 다시 구우므로, 바꾼 뒤에도 칠하던 그림은 그대로이고 바로 이어 칠할 수 있습니다.
 
 ## 사용성 시험 체크리스트 (학생 또래 3~5명)
 

@@ -108,6 +108,15 @@ namespace Wonju.PaintApp
             target.SetPropertyBlock(properties);
         }
 
+        /// <summary>체형(블렌드셰이프)이 바뀐 뒤 칠하기·충돌 판정용 메쉬를 다시 굽습니다. UV는 같으므로 그림은 그대로입니다.</summary>
+        public void RefreshMesh()
+        {
+            if (bakedMesh == null) return;
+            target.BakeMesh(bakedMesh, false);
+            meshCollider.sharedMesh = null; // 같은 메쉬를 다시 넣어야 충돌 모양이 갱신됩니다
+            meshCollider.sharedMesh = bakedMesh;
+        }
+
         void OnDestroy()
         {
             if (target != null) target.SetPropertyBlock(null);

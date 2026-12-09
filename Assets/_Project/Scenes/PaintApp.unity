@@ -157,6 +157,7 @@ MonoBehaviour:
   _rig: {fileID: 820058543}
   _decorate: {fileID: 820058541}
   _scans: {fileID: 820058540}
+  _body: {fileID: 820058545}
   regularFont: {fileID: 12800000, guid: 6718fb283ec2a154aa78b5e7304f53b6, type: 3}
   semiBoldFont: {fileID: 12800000, guid: dc75d41cd86a19241bc269534fe8fb42, type: 3}
   roundSprite: {fileID: 21300000, guid: 4487be8329b60844782ad1d803616393, type: 3}
@@ -211,6 +212,7 @@ MonoBehaviour:
   _scans: {fileID: 820058540}
   _rig: {fileID: 820058543}
   _decorate: {fileID: 820058541}
+  _body: {fileID: 820058545}
 --- !u!1 &527965880
 GameObject:
   m_ObjectHideFlags: 0
@@ -469,6 +471,7 @@ GameObject:
   - component: {fileID: 820058542}
   - component: {fileID: 820058541}
   - component: {fileID: 820058540}
+  - component: {fileID: 820058545}
   m_Layer: 0
   m_Name: Decorate
   m_TagString: Untagged
@@ -558,6 +561,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &820058545
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 820058539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdc7a0154ddb0ef46840a098fa13036b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Wonju.PaintApp::Wonju.PaintApp.BodyShaper
+  target: {fileID: 952526888}
+  canvas: {fileID: 1242474666}
 --- !u!1001 &952526887
 PrefabInstance:
   m_ObjectHideFlags: 0

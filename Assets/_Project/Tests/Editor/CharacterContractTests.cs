@@ -31,6 +31,7 @@ namespace Wonju.Tests
             public string file;
             public string[] kept;
             public ExpectedIssue[] issues;
+            public float build;
         }
 
         [Serializable]
@@ -60,6 +61,32 @@ namespace Wonju.Tests
                 testCase.issues.Select(i => $"{i.code}@{i.index}").ToArray(),
                 issues.Select(i => $"{i.Code}@{i.Index}").ToArray(),
                 string.Join("\n", issues));
+            Assert.AreEqual(testCase.build, result.body.build, 1e-6f, "정리 후 체형");
+        }
+
+        [Test]
+        public void BodyDefaultsToNormalWhenOmitted()
+        {
+            var data = JsonUtility.FromJson<CharacterData>("{\"id\":3,\"name\":\"a\",\"texture\":\"3.png\",\"accessories\":[]}");
+            var issues = new List<CharacterContract.Issue>();
+            var result = CharacterContract.Sanitize(data, _ => true, _ => true, issues);
+            Assert.IsEmpty(issues);
+            Assert.AreEqual(0f, result.body.build);
+        }
+
+        [TestCase(-1f, true)]
+        [TestCase(1f, true)]
+        [TestCase(0.35f, true)]
+        [TestCase(-1.01f, false)]
+        [TestCase(float.NaN, false)]
+        [TestCase(float.PositiveInfinity, false)]
+        public void BodyBuildRange(float build, bool valid)
+        {
+            var data = new CharacterData { id = 3, name = "a", texture = "3.png", body = new BodyData { build = build } };
+            var issues = new List<CharacterContract.Issue>();
+            var result = CharacterContract.Sanitize(data, _ => true, _ => true, issues);
+            Assert.AreEqual(valid ? 0 : 1, issues.Count(i => i.Code == CharacterContract.IssueCode.BadBody));
+            Assert.AreEqual(valid ? build : 0f, result.body.build);
         }
 
         [TestCaseSource(nameof(SampleFiles))]

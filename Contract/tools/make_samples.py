@@ -28,15 +28,15 @@ def scan(scan_id, bone, pos=(0, 0, 0)):
     return item(f"scan_{scan_id}", bone, pos, source="scan", file=f"scans/{scan_id}.glb")
 
 
-# 파일 이름 → (데이터, 예상 결과). 예상: 남는 itemId 순서, (문제 코드, 원래 위치) 목록
+# 파일 이름 → (데이터, 예상 결과). 예상: 남는 itemId 순서, (문제 코드, 원래 위치) 목록, 정리 후 체형 build(생략하면 0)
 CASES = {
     "7": (
-        {"id": 7, "name": "민수", "texture": "7.png", "accessories": [
+        {"id": 7, "name": "민수", "texture": "7.png", "body": {"build": 0.6}, "accessories": [
             item("hat_01", "Head", (0, 0.12, 0)),
             item("wand_01", "Right_Hand_Socket", (0, 0, 0.05), (0, 0, -30), 0.8),
             scan("ab12", "Chest", (0, 0.05, 0.12)),
         ]},
-        {"kept": ["hat_01", "wand_01", "scan_ab12"], "issues": []},
+        {"kept": ["hat_01", "wand_01", "scan_ab12"], "issues": [], "build": 0.6},
     ),
     "8": (
         {"id": 8, "name": "지우", "texture": "8.png", "accessories": [
@@ -52,7 +52,7 @@ CASES = {
          "issues": [["TooManyAccessories", 5], ["TooManyAccessories", 6]]},
     ),
     "9": (
-        {"id": 9, "name": "하늘", "texture": "9.png", "accessories": [
+        {"id": 9, "name": "하늘", "texture": "9.png", "body": {"build": 2}, "accessories": [
             item("sword_99", "Head"),
             item("hat_01", "Tail"),
             {"itemId": "glasses_01", "bone": "Head", "pos": [0, 0.03], "rot": [0, 0, 0], "scale": 1.0},
@@ -60,7 +60,7 @@ CASES = {
             item("hat_01", "Head", (0, 0.12, 0)),
         ]},
         {"kept": ["hat_01"],
-         "issues": [["UnknownItem", 0], ["UnknownBone", 1], ["BadVector", 2], ["BadScale", 3]]},
+         "issues": [["BadBody", -1], ["UnknownItem", 0], ["UnknownBone", 1], ["BadVector", 2], ["BadScale", 3]]},
     ),
     "10": (
         {"id": 10, "name": "별", "texture": "10.png", "accessories": [
@@ -140,6 +140,7 @@ def main() -> None:
             "file": f"{name}.json",
             "kept": result["kept"],
             "issues": [{"code": code, "index": index} for code, index in result["issues"]],
+            "build": result.get("build", 0.0),
         })
     (SAMPLES / "expected.json").write_text(json.dumps(expected, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (SAMPLES / "scans" / "ab12.glb").write_bytes(make_cube_glb())

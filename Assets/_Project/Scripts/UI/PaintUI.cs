@@ -35,6 +35,19 @@ namespace Wonju.PaintApp.UI
         [SerializeField] private AccessoryRig _rig;
         [SerializeField] private DecorateController _decorate;
         [SerializeField] private ScanLibrary _scans;
+        [SerializeField] private BodyShaper _body;
+
+        /// <summary>
+        /// 체형 모드의 버튼. build는 규약의 body.build 값입니다.
+        /// 몸에 대한 평가로 들리지 않도록 번호로만 부릅니다 (체형 3이 기본).
+        /// </summary>
+        static readonly (string label, float build)[] BodyPresets =
+        {
+            ("체형 1", -1f), ("체형 2", -0.5f), ("체형 3", 0f), ("체형 4", 0.5f), ("체형 5", 1f),
+        };
+
+        /// <summary>왼쪽 막대 맨 위의 모드. 색칠은 도구·팔레트, 꾸미기는 장식 서랍, 체형은 체형 패널을 보여 줍니다.</summary>
+        enum Mode { Paint, Decorate, Body }
 
         [Header("에셋")]
         [SerializeField] Font regularFont;
@@ -60,14 +73,19 @@ namespace Wonju.PaintApp.UI
         RectTransform toast;
         Text toastText;
         float toastHideAt;
-        RectTransform _palette, _drawer, _drawerContent, _selectionBar, _toolDivider;
-        IconButton _paintModeButton, _decorateModeButton, _builtinTab, _scanTab, _smallerButton, _biggerButton;
+        RectTransform _palette, _drawer, _drawerContent, _selectionBar, _toolDivider, _bodyPanel;
+        IconButton _paintModeButton, _decorateModeButton, _bodyModeButton, _builtinTab, _scanTab, _smallerButton, _biggerButton;
         Text _drawerMessage;
         readonly List<IconButton> _drawerButtons = new();
+        readonly List<(float build, IconButton button)> _bodyButtons = new();
         readonly List<IconButton> _transformButtons = new();
         readonly List<(string bone, IconButton button)> _boneButtons = new();
-        bool _decorating, _scanTabOpen;
+        Mode _mode;
+        bool _scanTabOpen;
         bool _inputEnabled = true;
+
+        bool _painting => _mode == Mode.Paint;
+        bool _decorating => _mode == Mode.Decorate;
 
         /// <summary>완료 창에서 [보내기]를 눌렀을 때. 받는 쪽이 업로드 후 Dialog.ShowSuccess/ShowFailure를 호출합니다.</summary>
         public event Action<SubmitDialog> SubmitRequested;
@@ -84,6 +102,7 @@ namespace Wonju.PaintApp.UI
             BuildPalette(canvas);
             BuildViewControls(canvas);
             BuildDrawer(canvas);
+            BuildBodyPanel(canvas);
             BuildSelectionBar(canvas);
 
             frontPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewFront", antiAliasing = 4 };
@@ -101,7 +120,7 @@ namespace Wonju.PaintApp.UI
 
             SetStudent(null);
             SetConnection(null);
-            SetMode(false);
+            SetMode(Mode.Paint);
         }
 
         void OnEnable()
@@ -112,6 +131,7 @@ namespace Wonju.PaintApp.UI
             if (_decorate != null) _decorate.TransformModeChanged += RefreshTransformMode;
             if (_rig != null) _rig.Changed += RefreshDecorations;
             if (_scans != null) _scans.Changed += RebuildDrawer;
+            if (_body != null) _body.Changed += RefreshBody;
             RebuildDrawer();
             RefreshTools();
             RefreshHistory();
@@ -125,6 +145,7 @@ namespace Wonju.PaintApp.UI
             if (_decorate != null) _decorate.TransformModeChanged -= RefreshTransformMode;
             if (_rig != null) _rig.Changed -= RefreshDecorations;
             if (_scans != null) _scans.Changed -= RebuildDrawer;
+            if (_body != null) _body.Changed -= RefreshBody;
         }
 
         void OnDestroy()
@@ -157,7 +178,7 @@ namespace Wonju.PaintApp.UI
             doneButton.SetLabel("완료");
             if (dialog.IsOpen) dialog.Close();
             dialog.ClearNickName();
-            SetMode(false);
+            SetMode(Mode.Paint);
             ShowToast("새 회차를 시작했어요");
         }
 
@@ -228,9 +249,11 @@ namespace Wonju.PaintApp.UI
             var bar = UIFactory.Rect("Toolbar", canvas, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(width, 588f));
             ui.RoundedImage(bar, UIStyle.Panel, 20f);
             float y = -pad;
-            _paintModeButton = TextButton(UIFactory.Rect("PaintMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "색칠", () => SetMode(false));
+            _paintModeButton = TextButton(UIFactory.Rect("PaintMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "색칠", () => SetMode(Mode.Paint));
             y -= 52f;
-            _decorateModeButton = TextButton(UIFactory.Rect("DecorateMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "꾸미기", () => SetMode(true));
+            _decorateModeButton = TextButton(UIFactory.Rect("DecorateMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "꾸미기", () => SetMode(Mode.Decorate));
+            y -= 52f;
+            _bodyModeButton = TextButton(UIFactory.Rect("BodyMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "체형", () => SetMode(Mode.Body));
             y -= 60f;
 
             (PaintTool tool, Sprite icon, string label, string tip)[] items =
@@ -274,10 +297,10 @@ namespace Wonju.PaintApp.UI
             y -= 32f + 16f;
 
             undoButton = ToolButton(bar, icons.undo, "되돌리기", "되돌리기 (Ctrl+Z)", y, inner, 64f, 28f);
-            undoButton.Clicked += () => { if (_decorating) _decorate.Undo(); else controller.Undo(); };
+            undoButton.Clicked += () => { if (_decorating) _decorate.Undo(); else if (_painting) controller.Undo(); };
             y -= 64f + 8f;
             redoButton = ToolButton(bar, icons.redo, "다시하기", "다시하기 (Ctrl+Y)", y, inner, 64f, 28f);
-            redoButton.Clicked += () => { if (_decorating) _decorate.Redo(); else controller.Redo(); };
+            redoButton.Clicked += () => { if (_decorating) _decorate.Redo(); else if (_painting) controller.Redo(); };
             y -= 64f + pad;
 
             bar.sizeDelta = new Vector2(width, -y);
@@ -366,6 +389,29 @@ namespace Wonju.PaintApp.UI
             _scanTabOpen = scan;
             RebuildDrawer();
             _drawerContent.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>체형 모드에서 꾸미기 서랍 자리에 보이는 패널. 누르면 바로 캐릭터에 반영됩니다.</summary>
+        void BuildBodyPanel(Transform canvas)
+        {
+            const float pad = 12f, row = 64f, title = 56f;
+            _bodyPanel = UIFactory.Rect("BodyPanel", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -112f),
+                new Vector2(320f, pad + title + BodyPresets.Length * row + pad));
+            ui.RoundedImage(_bodyPanel, UIStyle.Panel, 20f);
+            ui.Label(UIFactory.Rect("Title", _bodyPanel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -pad), new Vector2(272f, 44f)),
+                "체형 고르기", 22, true, UIStyle.Ink, TextAnchor.MiddleLeft);
+            for (int i = 0; i < BodyPresets.Length; i++)
+            {
+                var (label, build) = BodyPresets[i];
+                var rect = UIFactory.Rect(label, _bodyPanel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -pad - title - i * row), new Vector2(296f, 56f));
+                var background = ui.RoundedImage(rect, Color.clear, 12f);
+                var text = ui.Label(UIFactory.Rect("Name", rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(256f, 40f)), label, 20, false, UIStyle.Ink, TextAnchor.MiddleLeft);
+                var button = rect.gameObject.AddComponent<IconButton>();
+                button.Init(background, null, text, label);
+                button.Clicked += () => { if (_body != null) _body.SetBuild(build); };
+                _bodyButtons.Add((build, button));
+            }
+            RefreshBody();
         }
 
         void RebuildDrawer()
@@ -484,19 +530,27 @@ namespace Wonju.PaintApp.UI
                 _transformButtons[i].SetSelected(_decorate != null && (int)_decorate.TransformMode == i);
         }
 
-        void SetMode(bool decorating)
+        bool CanDecorate => _decorate != null && _rig != null;
+        bool CanShapeBody => _body != null && _body.Supported;
+
+        void SetMode(Mode mode)
         {
-            _decorating = decorating && _decorate != null && _rig != null;
-            _paintModeButton.SetSelected(!_decorating);
+            if (mode == Mode.Decorate && !CanDecorate || mode == Mode.Body && !CanShapeBody) mode = Mode.Paint;
+            _mode = mode;
+            _paintModeButton.SetSelected(_painting);
             _decorateModeButton.SetSelected(_decorating);
-            _decorateModeButton.SetInteractable(_decorate != null && _rig != null);
-            foreach (var button in toolButtons.Values) button.gameObject.SetActive(!_decorating);
-            _toolDivider.gameObject.SetActive(!_decorating);
-            _palette.gameObject.SetActive(!_decorating);
+            _decorateModeButton.SetInteractable(CanDecorate);
+            _bodyModeButton.SetSelected(_mode == Mode.Body);
+            _bodyModeButton.SetInteractable(CanShapeBody);
+            foreach (var button in toolButtons.Values) button.gameObject.SetActive(_painting);
+            _toolDivider.gameObject.SetActive(_painting);
+            _palette.gameObject.SetActive(_painting);
             _drawer.gameObject.SetActive(_decorating);
+            _bodyPanel.gameObject.SetActive(_mode == Mode.Body);
             SetPaintingEnabled(_inputEnabled);
             RefreshTools();
             RefreshDecorations();
+            RefreshBody();
         }
 
         void RefreshDecorations()
@@ -515,6 +569,12 @@ namespace Wonju.PaintApp.UI
                 button.SetSelected(selected != null && selected.Entry.bone == bone);
                 button.SetInteractable(selected != null && _rig.CanAttachTo(selected, bone));
             }
+        }
+
+        void RefreshBody()
+        {
+            foreach (var (build, button) in _bodyButtons)
+                button.SetSelected(_body != null && Mathf.Approximately(_body.Build, build));
         }
 
         void BuildViewControls(Transform canvas)
@@ -553,7 +613,7 @@ namespace Wonju.PaintApp.UI
                 pair.Value.SetSelected(pair.Key == tools.Tool);
 
             bool sized = tools.Tool is PaintTool.Brush or PaintTool.Eraser;
-            sizeRow.gameObject.SetActive(!_decorating && sized);
+            sizeRow.gameObject.SetActive(_painting && sized);
             for (int i = 0; i < sizeButtons.Count; i++)
                 sizeButtons[i].SetSelected(i == tools.SizeIndex);
 
@@ -564,8 +624,8 @@ namespace Wonju.PaintApp.UI
 
         void RefreshHistory()
         {
-            undoButton.SetInteractable(_inputEnabled && (_decorating ? _decorate != null && _decorate.CanUndo : controller.CanUndo));
-            redoButton.SetInteractable(_inputEnabled && (_decorating ? _decorate != null && _decorate.CanRedo : controller.CanRedo));
+            undoButton.SetInteractable(_inputEnabled && (_decorating ? _decorate != null && _decorate.CanUndo : _painting && controller.CanUndo));
+            redoButton.SetInteractable(_inputEnabled && (_decorating ? _decorate != null && _decorate.CanRedo : _painting && controller.CanRedo));
         }
 
         static bool SameColor(Color a, Color b) =>
@@ -595,8 +655,8 @@ namespace Wonju.PaintApp.UI
         void SetPaintingEnabled(bool value)
         {
             _inputEnabled = value;
-            controller.InputEnabled = value && !_decorating;
-            tools.ShortcutsEnabled = value && !_decorating;
+            controller.InputEnabled = value && _painting;
+            tools.ShortcutsEnabled = value && _painting;
             if (_decorate != null) _decorate.InputEnabled = value && _decorating;
             orbit.enabled = value;
             RefreshHistory();
