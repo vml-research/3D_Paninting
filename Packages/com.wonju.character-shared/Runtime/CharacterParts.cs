@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace Wonju.CharacterShared
 {
-    /// <summary>부위별 채우기에 쓰는 부위 ID. 마스크 텍스처의 R 채널에 ID × MaskValueStep으로 저장됩니다.</summary>
+    /// <summary>
+    /// 부위별 채우기에 쓰는 부위 ID. 마스크 텍스처의 R 채널에 ID × MaskValueStep으로 저장됩니다.
+    /// G 채널은 가장 가까운 다른 채우기 묶음의 부위(같은 인코딩), B 채널은 그 경계까지의 거리입니다 (CharacterAssetBaker).
+    /// </summary>
     public enum CharacterPart : byte
     {
         None = 0,

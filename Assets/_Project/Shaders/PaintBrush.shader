@@ -73,7 +73,9 @@ Shader "Hidden/Wonju/PaintBrush"
                 float t = saturate(dot(input.positionOS - a, ab) / max(dot(ab, ab), 1e-10));
                 float d = distance(input.positionOS, a + ab * t);
 
-                float alpha = 1.0 - smoothstep(_BrushRadius * _BrushHardness, _BrushRadius, d);
+                // 가장자리 폭은 최소 1.5텍셀(fwidth: 캔버스 한 픽셀만큼 d가 변하는 양). 작은 붓도 계단 없이 매끈합니다.
+                float soft = max(_BrushRadius * (1.0 - _BrushHardness), fwidth(d) * 1.5);
+                float alpha = 1.0 - smoothstep(_BrushRadius - soft * 0.5, _BrushRadius + soft * 0.5, d);
                 // 브러시가 닿은 면과 반대쪽을 향하는 면(얇은 손, 몸 뒤쪽)에는 번지지 않게 합니다.
                 float facing = dot(normalize(input.normalOS), _BrushNormal.xyz);
                 alpha *= smoothstep(-0.1, 0.25, facing);
@@ -103,8 +105,11 @@ Shader "Hidden/Wonju/PaintBrush"
         Pass
         {
             Name "PartFill"
+            // 경계 텍셀은 반투명으로 섞어 칠합니다 (캔버스 알파는 1 유지).
+            Blend SrcAlpha OneMinusSrcAlpha, Zero One
             // Graphics.Blit으로 캔버스 전체를 덮어 그리며, _PartMask의 부위 ID가 _PartBits에 든 텍셀만 칠합니다.
             // (_PartBits = CharacterParts.FillGroupBits: 부위 ID마다 1 << ID, 하의처럼 여러 부위를 한 번에 칠함)
+            // 마스크 G = 두 번째 부위, B = 두 부위 가중치 차이. 이걸로 경계를 텍셀보다 촘촘하게 되살려 계단 없이 칠합니다.
             // (Properties 블록이 없어 Blit이 _MainTex를 연결하지 않으므로 마스크는 이름을 정해 직접 넘깁니다.)
             // 마스크가 이미 여백까지 넓혀져 있으므로 이음새 여백도 함께 칠해집니다.
 
@@ -137,12 +142,49 @@ Shader "Hidden/Wonju/PaintBrush"
                 return o;
             }
 
+            float4 _PartMask_TexelSize; // PaintCanvas가 넘김 (1/w, 1/h, w, h)
+
+            bool InGroup(float encoded)
+            {
+                float id = round(encoded * 255.0 / _MaskValueStep);
+                return id > 0.5 && fmod(floor(_PartBits / exp2(id)), 2.0) > 0.5;
+            }
+
+            // 텍셀 하나의 부호 값: 그룹 안이면 +, 밖이면 −. 크기는 경계까지의 거리(B)라 0이 실제 경계선입니다.
+            float Signed(int2 texel)
+            {
+                texel = clamp(texel, int2(0, 0), int2(_PartMask_TexelSize.zw) - 1);
+                float4 m = LOAD_TEXTURE2D(_PartMask, texel);
+                bool first = InGroup(m.r);
+                bool second = InGroup(m.g);
+                if (first == second) return first ? 1.0 : -1.0;
+                return first ? m.b : -m.b;
+            }
+
+            // B는 2cm = 1. 텍셀 한 칸은 1~3mm(0.05~0.15)라, 이웃끼리 0.3(6mm) 넘게 부호가 엇갈리면 이어진 표면이 아닙니다.
+            float Neighbor(float value, float own)
+            {
+                return (value * own < 0.0 && abs(value - own) > 0.3) ? own : value;
+            }
+
             half4 Frag(BlitVaryings input) : SV_Target
             {
-                float mask = SAMPLE_TEXTURE2D_LOD(_PartMask, sampler_PointClamp, input.uv, 0).r * 255.0;
-                float id = round(mask / _MaskValueStep);
-                clip(id < 0.5 || fmod(floor(_PartBits / exp2(id)), 2.0) < 0.5 ? -1.0 : 1.0);
-                return half4(_FillColor.rgb, 1.0h);
+                // 부호 값을 쌍선형 보간하면 0이 되는 선이 텍셀 사이를 지나는 매끈한 경계가 됩니다 (마스크 자체는 점 샘플링).
+                float2 p = input.uv * _PartMask_TexelSize.zw - 0.5;
+                int2 i = int2(floor(p));
+                float2 f = p - floor(p);
+                // 이 픽셀이 속한 텍셀의 값. 이웃 텍셀이 반대 부호인데 값 차이가 몇 텍셀 거리보다 크면, 표면에서 이어진 이웃이
+                // 아니라 텍스처에서만 맞닿은 다른 UV 섬이므로(이음새) 자기 값으로 바꿉니다. 안 그러면 이음새를 따라 칠이 반투명해져
+                // 밑색이 점선처럼 비칩니다.
+                float own = Signed(int2(floor(input.uv * _PartMask_TexelSize.zw)));
+                float s00 = Neighbor(Signed(i), own), s10 = Neighbor(Signed(i + int2(1, 0)), own);
+                float s01 = Neighbor(Signed(i + int2(0, 1)), own), s11 = Neighbor(Signed(i + int2(1, 1)), own);
+                float s = lerp(lerp(s00, s10, f.x), lerp(s01, s11, f.x), f.y);
+                // 캔버스 한 픽셀 폭으로 안티에일리어싱. 경계 밖으로 반 픽셀 넘쳐 칠해, 이웃 부위를 채운 색과
+                // 반투명끼리 만나 밑색(흰색)이 비치는 실선이 생기지 않게 합니다 (나중에 채운 쪽이 경계를 덮음).
+                float alpha = saturate(s / max(fwidth(s), 1e-4) + 1.0);
+                clip(alpha - 0.001);
+                return half4(_FillColor.rgb, alpha);
             }
             ENDHLSL
         }

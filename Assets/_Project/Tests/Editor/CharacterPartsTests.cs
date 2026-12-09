@@ -57,6 +57,31 @@ namespace Wonju.Tests
             Assert.AreEqual(0, CharacterParts.FillGroupBits(CharacterPart.None));
         }
 
+        /// <summary>
+        /// 채우기 셰이더가 경계를 계단 없이 그리려면, 묶음이 바뀌는 이웃 텍셀 쌍에서 G(건너편 부위)가 서로를 가리키고
+        /// B(경계까지 거리)가 작아야 합니다. 대부분의 경계가 그런지 봅니다 (UV 이음새 쪽은 예외가 있음).
+        /// </summary>
+        [Test]
+        public void BakedMaskStoresBoundaryDistance()
+        {
+            var mask = AssetDatabase.LoadAssetAtPath<Texture2D>(MaskPath);
+            var px = mask.GetPixels32();
+            int size = mask.width, boundaries = 0, good = 0;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x + 1 < size; x++)
+            {
+                Color32 a = px[y * size + x], b = px[y * size + x + 1];
+                var pa = CharacterParts.Decode(a.r);
+                var pb = CharacterParts.Decode(b.r);
+                if (pa == CharacterPart.None || pb == CharacterPart.None || CharacterParts.InFillGroup(pa, pb)) continue;
+                boundaries++;
+                bool pointsAcross = CharacterParts.InFillGroup(pb, CharacterParts.Decode(a.g)) && CharacterParts.InFillGroup(pa, CharacterParts.Decode(b.g));
+                if (pointsAcross && a.b < 128 && b.b < 128) good++;
+            }
+            Assert.That(boundaries, Is.GreaterThan(100));
+            Assert.That((float)good / boundaries, Is.GreaterThan(0.9f), $"경계 {boundaries}쌍 중 {good}쌍만 거리 정보가 맞습니다.");
+        }
+
         [Test]
         public void BakedMaskContainsEveryPart()
         {

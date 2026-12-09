@@ -23,6 +23,7 @@ namespace Wonju.PaintApp
         static readonly int FillColorId = Shader.PropertyToID("_FillColor");
         static readonly int PartBitsId = Shader.PropertyToID("_PartBits");
         static readonly int PartMaskId = Shader.PropertyToID("_PartMask");
+        static readonly int PartMaskTexelSizeId = Shader.PropertyToID("_PartMask_TexelSize");
         static readonly int MaskValueStepId = Shader.PropertyToID("_MaskValueStep");
         static readonly int CoverageTexId = Shader.PropertyToID("_CoverageTex");
         static readonly int MaskTexId = Shader.PropertyToID("_MaskTex");
@@ -89,6 +90,8 @@ namespace Wonju.PaintApp
             dilateMaterial = new Material(dilateShader) { hideFlags = HideFlags.HideAndDontSave };
             brushMaterial.SetFloat(MaskValueStepId, CharacterParts.MaskValueStep);
             brushMaterial.SetTexture(PartMaskId, partMask);
+            if (partMask != null)
+                brushMaterial.SetVector(PartMaskTexelSizeId, new Vector4(1f / partMask.width, 1f / partMask.height, partMask.width, partMask.height));
             dilateMaterial.SetFloat(MaskValueStepId, CharacterParts.MaskValueStep);
             dilateMaterial.SetTexture(MaskTexId, partMask);
             commands = new CommandBuffer { name = "PaintCanvas" };
