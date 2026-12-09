@@ -63,8 +63,9 @@ namespace Wonju.PaintApp.UI
         Text statusText;
         IconButton doneButton;
         readonly Dictionary<PaintTool, IconButton> toolButtons = new();
-        readonly List<IconButton> sizeButtons = new();
-        RectTransform sizeRow;
+        Slider _sizeSlider;
+        CanvasGroup _sizeGroup;
+        Image _sizePreview, _sizePreviewRing;
         IconButton undoButton, redoButton;
         Image currentColor;
         readonly List<(Color color, Image outline)> swatches = new();
@@ -278,24 +279,6 @@ namespace Wonju.PaintApp.UI
             _toolDivider = divider;
             y -= 2f + 14f;
 
-            sizeRow = UIFactory.Rect("Sizes", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 32f));
-            float[] dots = { 8f, 14f, 22f };
-            string[] tips = { "작게 (1)", "보통 (2)", "크게 (3)" };
-            for (int i = 0; i < dots.Length; i++)
-            {
-                var rt = UIFactory.Rect("Size" + (i + 1), sizeRow, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(i * 28f, 0f), new Vector2(24f, 32f));
-                var bg = ui.RoundedImage(rt, Color.clear, 8f);
-                var dot = UIFactory.Rect("Dot", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(dots[i], dots[i]));
-                var dotImage = ui.CircleImage(dot, UIStyle.Ink);
-                dotImage.raycastTarget = false;
-                var button = rt.gameObject.AddComponent<IconButton>();
-                button.Init(bg, dotImage, null, tips[i]);
-                int index = i;
-                button.Clicked += () => tools.SetSize(index);
-                sizeButtons.Add(button);
-            }
-            y -= 32f + 16f;
-
             undoButton = ToolButton(bar, icons.undo, "되돌리기", "되돌리기 (Ctrl+Z)", y, inner, 64f, 28f);
             undoButton.Clicked += () => { if (_decorating) _decorate.Undo(); else if (_painting) controller.Undo(); };
             y -= 64f + 8f;
@@ -320,8 +303,9 @@ namespace Wonju.PaintApp.UI
 
         void BuildPalette(Transform canvas)
         {
-            const float swatch = 44f, gap = 8f, pad = 12f, current = 72f;
-            float width = pad + current + 16f + 12 * swatch + 11 * gap + pad;
+            const float swatch = 44f, gap = 8f, pad = 12f, current = 72f, sizeSection = 236f;
+            float swatchesEnd = pad + current + 16f + 12 * swatch + 11 * gap;
+            float width = swatchesEnd + 18f + sizeSection + pad;
             float height = pad + 2 * swatch + gap + pad;
             var bar = UIFactory.Rect("Palette", canvas, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(width, height));
             _palette = bar;
@@ -350,6 +334,61 @@ namespace Wonju.PaintApp.UI
                 fill.raycastTarget = true;
                 swatches.Add((color, outline));
             }
+
+            var divider = UIFactory.Rect("SizeDivider", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(swatchesEnd + 8f, 0f), new Vector2(2f, height - 2 * pad));
+            divider.gameObject.AddComponent<Image>().color = UIStyle.Border;
+            BuildSizeControl(UIFactory.Rect("BrushSize", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(swatchesEnd + 18f, 0f), new Vector2(sizeSection, height - 2 * pad)));
+        }
+
+        /// <summary>
+        /// 붓·지우개 크기 막대. 오른쪽 원은 지금 크기를 보여 주며, 캐릭터 위에서는 실제 크기의 원(BrushCursor)이 따로 보입니다.
+        /// 채우기·스포이드일 때는 흐리게 막아 둡니다.
+        /// </summary>
+        void BuildSizeControl(RectTransform section)
+        {
+            const float preview = 52f, handle = 28f;
+            _sizeGroup = section.gameObject.AddComponent<CanvasGroup>();
+            ui.Label(UIFactory.Rect("Label", section, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(160f, 28f)),
+                "붓 크기  [ ]", 18, true, UIStyle.Ink, TextAnchor.MiddleLeft);
+
+            var sliderRect = UIFactory.Rect("Slider", section, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(section.sizeDelta.x - preview - 8f, 52f));
+            sliderRect.gameObject.AddComponent<Image>().color = Color.clear; // 막대 어디를 눌러도 그 위치로
+            var track = UIFactory.Rect("Track", sliderRect, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            track.anchorMax = new Vector2(1f, 0.5f);
+            track.offsetMin = new Vector2(handle / 2f, -4f);
+            track.offsetMax = new Vector2(-handle / 2f, 4f);
+            ui.RoundedImage(track, UIStyle.Border, 4f).raycastTarget = false;
+
+            var fillArea = UIFactory.Stretch("FillArea", track);
+            var fill = UIFactory.Stretch("Fill", fillArea);
+            ui.RoundedImage(fill, UIStyle.Accent, 4f).raycastTarget = false;
+
+            var handleArea = UIFactory.Rect("HandleArea", sliderRect, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            handleArea.anchorMax = new Vector2(1f, 0.5f);
+            handleArea.offsetMin = new Vector2(handle / 2f, 0f);
+            handleArea.offsetMax = new Vector2(-handle / 2f, 0f);
+            var knob = UIFactory.Rect("Handle", handleArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(handle, handle));
+            var knobImage = ui.CircleImage(knob, UIStyle.Accent);
+            var dot = ui.CircleImage(UIFactory.Rect("Dot", knob, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(12f, 12f)), Color.white);
+            dot.raycastTarget = false;
+
+            _sizeSlider = sliderRect.gameObject.AddComponent<Slider>();
+            _sizeSlider.fillRect = fill;
+            _sizeSlider.handleRect = knob;
+            _sizeSlider.targetGraphic = knobImage;
+            _sizeSlider.transition = Selectable.Transition.None;
+            _sizeSlider.navigation = new Navigation { mode = Navigation.Mode.None }; // 방향키가 막대를 움직이지 않게
+            _sizeSlider.direction = Slider.Direction.LeftToRight;
+            _sizeSlider.minValue = 0f;
+            _sizeSlider.maxValue = 1f;
+            _sizeSlider.onValueChanged.AddListener(tools.SetSize01);
+
+            var previewRect = UIFactory.Rect("Preview", section, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 4f), new Vector2(preview, preview));
+            ui.RoundedImage(previewRect, UIStyle.Hover, 12f).raycastTarget = false;
+            _sizePreviewRing = ui.CircleImage(UIFactory.Rect("Ring", previewRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero), UIStyle.Border);
+            _sizePreviewRing.raycastTarget = false;
+            _sizePreview = ui.CircleImage(UIFactory.Rect("Dot", previewRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero), UIStyle.Ink);
+            _sizePreview.raycastTarget = false;
         }
 
         IconButton TextButton(RectTransform rect, string text, Action clicked)
@@ -613,9 +652,15 @@ namespace Wonju.PaintApp.UI
                 pair.Value.SetSelected(pair.Key == tools.Tool);
 
             bool sized = tools.Tool is PaintTool.Brush or PaintTool.Eraser;
-            sizeRow.gameObject.SetActive(_painting && sized);
-            for (int i = 0; i < sizeButtons.Count; i++)
-                sizeButtons[i].SetSelected(i == tools.SizeIndex);
+            _sizeGroup.alpha = sized ? 1f : UIStyle.DisabledAlpha;
+            _sizeGroup.interactable = sized;
+            _sizeGroup.blocksRaycasts = sized;
+            _sizeSlider.SetValueWithoutNotify(tools.Size01);
+            // 미리보기 원: 막대 위치에 따라 6~44px, 지우개는 회색. 흰색도 보이도록 테두리 원을 2px 크게 깝니다.
+            float diameter = Mathf.Lerp(6f, 44f, tools.Size01);
+            _sizePreview.rectTransform.sizeDelta = new Vector2(diameter, diameter);
+            _sizePreviewRing.rectTransform.sizeDelta = new Vector2(diameter + 4f, diameter + 4f);
+            _sizePreview.color = tools.Tool == PaintTool.Eraser ? UIStyle.Quiet : tools.Color;
 
             currentColor.color = tools.Color;
             foreach (var (color, outline) in swatches)

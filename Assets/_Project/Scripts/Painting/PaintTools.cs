@@ -14,21 +14,30 @@ namespace Wonju.PaintApp
 
     /// <summary>
     /// 현재 도구·색·붓 크기와 도구 단축키를 관리합니다. UI와 PaintController가 이 상태를 함께 봅니다.
-    /// 단축키는 포토샵 관례를 따릅니다: B 붓, E 지우개, G 채우기, I 스포이드(Alt를 누르는 동안 임시), 1·2·3과 [ ] 크기.
+    /// 단축키는 포토샵 관례를 따릅니다: B 붓, E 지우개, G 채우기, I 스포이드(Alt를 누르는 동안 임시),
+    /// 1·2·3 크기 빠른 선택, [ ] 한 단계씩 작게·크게.
     /// </summary>
     public class PaintTools : MonoBehaviour
     {
+        /// <summary>붓·지우개 반지름 범위(m). 눈·입처럼 작은 곳부터 몸통을 한 번에 칠할 크기까지.</summary>
+        public const float MinRadius = 0.004f;
+        public const float MaxRadius = 0.08f;
+        /// <summary>[ ] 한 번에 바뀌는 배율.</summary>
+        public const float StepFactor = 1.25f;
+        /// <summary>1·2·3 키로 고르는 크기 (작게·보통·크게).</summary>
+        public static readonly float[] Presets = { 0.01f, 0.03f, 0.06f };
+
         [SerializeField] PaintTool tool = PaintTool.Brush;
         [SerializeField] Color color = new(0.898f, 0.224f, 0.208f); // 팔레트의 빨강 #E53935
-        [Tooltip("붓·지우개 반지름 (m), 작게·보통·크게")]
-        [SerializeField] float[] sizes = { 0.015f, 0.03f, 0.06f };
-        [SerializeField] int sizeIndex = 1;
+        [Tooltip("붓·지우개 반지름 (m)")]
+        [Range(MinRadius, MaxRadius)]
+        [SerializeField] float radius = 0.03f;
 
         PaintTool beforePicker = PaintTool.Brush;
         bool altPicker;
         PaintTool defaultTool;
         Color defaultColor;
-        int defaultSize;
+        float defaultRadius;
 
         readonly InputAction brushKey = new("Brush", InputActionType.Button, "<Keyboard>/b");
         readonly InputAction eraserKey = new("Eraser", InputActionType.Button, "<Keyboard>/e");
@@ -48,10 +57,16 @@ namespace Wonju.PaintApp
         public PaintTool Tool => altPicker ? PaintTool.Picker : tool;
         public PaintTool SelectedTool => tool;
         public Color Color => color;
-        public int SizeIndex => sizeIndex;
-        public int SizeCount => sizes.Length;
-        public float Radius => sizes[sizeIndex];
+        public float Radius => radius;
+        /// <summary>크기 막대 위치(0~1). 작은 크기를 세밀하게 고를 수 있도록 로그 눈금입니다.</summary>
+        public float Size01 => RadiusToSlider(radius);
         public bool ShortcutsEnabled { get; set; } = true;
+
+        public static float RadiusToSlider(float r) =>
+            Mathf.Clamp01(Mathf.Log(Mathf.Clamp(r, MinRadius, MaxRadius) / MinRadius) / Mathf.Log(MaxRadius / MinRadius));
+
+        public static float SliderToRadius(float t) =>
+            MinRadius * Mathf.Pow(MaxRadius / MinRadius, Mathf.Clamp01(t));
 
         void Awake()
         {
@@ -59,7 +74,7 @@ namespace Wonju.PaintApp
             altKey.AddBinding("<Keyboard>/rightAlt");
             defaultTool = tool;
             defaultColor = color;
-            defaultSize = sizeIndex;
+            defaultRadius = radius;
         }
 
         /// <summary>회차 초기화: 시작할 때의 도구·색·크기로 되돌립니다.</summary>
@@ -67,7 +82,7 @@ namespace Wonju.PaintApp
         {
             tool = defaultTool;
             color = defaultColor;
-            sizeIndex = defaultSize;
+            radius = defaultRadius;
             beforePicker = PaintTool.Brush;
             Changed?.Invoke();
         }
@@ -94,11 +109,11 @@ namespace Wonju.PaintApp
             if (eraserKey.WasPressedThisFrame()) SelectTool(PaintTool.Eraser);
             if (fillKey.WasPressedThisFrame()) SelectTool(PaintTool.Fill);
             if (pickerKey.WasPressedThisFrame()) SelectTool(PaintTool.Picker);
-            if (size1Key.WasPressedThisFrame()) SetSize(0);
-            if (size2Key.WasPressedThisFrame()) SetSize(1);
-            if (size3Key.WasPressedThisFrame()) SetSize(2);
-            if (smallerKey.WasPressedThisFrame()) SetSize(sizeIndex - 1);
-            if (biggerKey.WasPressedThisFrame()) SetSize(sizeIndex + 1);
+            if (size1Key.WasPressedThisFrame()) SetRadius(Presets[0]);
+            if (size2Key.WasPressedThisFrame()) SetRadius(Presets[1]);
+            if (size3Key.WasPressedThisFrame()) SetRadius(Presets[2]);
+            if (smallerKey.WasPressedThisFrame()) SetRadius(radius / StepFactor);
+            if (biggerKey.WasPressedThisFrame()) SetRadius(radius * StepFactor);
             SetAltPicker(altKey.IsPressed());
         }
 
@@ -119,13 +134,17 @@ namespace Wonju.PaintApp
             Changed?.Invoke();
         }
 
-        public void SetSize(int index)
+        /// <summary>붓·지우개 반지름(m). 범위를 벗어나면 잘라 씁니다.</summary>
+        public void SetRadius(float value)
         {
-            index = Mathf.Clamp(index, 0, sizes.Length - 1);
-            if (sizeIndex == index) return;
-            sizeIndex = index;
+            value = Mathf.Clamp(value, MinRadius, MaxRadius);
+            if (Mathf.Approximately(radius, value)) return;
+            radius = value;
             Changed?.Invoke();
         }
+
+        /// <summary>크기 막대 위치(0~1)로 반지름을 정합니다.</summary>
+        public void SetSize01(float t) => SetRadius(SliderToRadius(t));
 
         /// <summary>스포이드로 색을 집은 뒤 호출합니다. 선택해서 쓰던 스포이드면 직전 도구로 돌아갑니다.</summary>
         public void FinishPicking(Color picked)

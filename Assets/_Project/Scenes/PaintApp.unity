@@ -747,11 +747,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Wonju.PaintApp::Wonju.PaintApp.PaintTools
   tool: 0
   color: {r: 0.898, g: 0.224, b: 0.208, a: 1}
-  sizes:
-  - 0.015
-  - 0.03
-  - 0.06
-  sizeIndex: 1
+  radius: 0.03
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
