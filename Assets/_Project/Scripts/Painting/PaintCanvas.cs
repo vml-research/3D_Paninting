@@ -19,6 +19,7 @@ namespace Wonju.PaintApp
         static readonly int BrushRadiusId = Shader.PropertyToID("_BrushRadius");
         static readonly int BrushHardnessId = Shader.PropertyToID("_BrushHardness");
         static readonly int EraseModeId = Shader.PropertyToID("_EraseMode");
+        static readonly int ClipBitsId = Shader.PropertyToID("_ClipBits");
         static readonly int BaseTexId = Shader.PropertyToID("_BaseTex");
         static readonly int FillColorId = Shader.PropertyToID("_FillColor");
         static readonly int PartBitsId = Shader.PropertyToID("_PartBits");
@@ -151,13 +152,16 @@ namespace Wonju.PaintApp
             dirty = true;
         }
 
-        /// <summary>월드 좌표 두 점을 잇는 획을 칠합니다. 시작점과 끝점이 같으면 점 하나를 찍습니다.</summary>
-        public void PaintSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld)
-            => DrawSegment(startWorld, endWorld, normalWorld, color, radiusWorld, false);
+        /// <summary>
+        /// 월드 좌표 두 점을 잇는 획을 칠합니다. 시작점과 끝점이 같으면 점 하나를 찍습니다.
+        /// clipTo가 None이 아니면 그 부위의 채우기 그룹 안에만 칠합니다 (선 안에만 칠하기, 경계는 채우기와 같은 선).
+        /// </summary>
+        public void PaintSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, CharacterPart clipTo = CharacterPart.None)
+            => DrawSegment(startWorld, endWorld, normalWorld, color, radiusWorld, false, clipTo);
 
-        /// <summary>월드 좌표 두 점을 잇는 획을 처음 상태로 되돌립니다.</summary>
-        public void EraseSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, float radiusWorld)
-            => DrawSegment(startWorld, endWorld, normalWorld, Color.white, radiusWorld, true);
+        /// <summary>월드 좌표 두 점을 잇는 획을 처음 상태로 되돌립니다. clipTo는 PaintSegment와 같습니다.</summary>
+        public void EraseSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, float radiusWorld, CharacterPart clipTo = CharacterPart.None)
+            => DrawSegment(startWorld, endWorld, normalWorld, Color.white, radiusWorld, true, clipTo);
 
         /// <summary>부위 전체(이음새 여백 포함)를 한 색으로 칠합니다. 하의(엉덩이·양 다리)는 함께 칠해집니다.</summary>
         public void FillPart(CharacterPart part, Color color)
@@ -221,7 +225,7 @@ namespace Wonju.PaintApp
         /// <summary>display를 다시 만들도록 표시합니다. 캔버스를 외부에서 바꾼 뒤(되돌리기 등) 호출합니다.</summary>
         public void MarkDirty() => dirty = true;
 
-        void DrawSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, bool erase)
+        void DrawSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, bool erase, CharacterPart clipTo)
         {
             var space = target.transform;
             float scale = Mathf.Abs(space.lossyScale.x);
@@ -232,6 +236,7 @@ namespace Wonju.PaintApp
             brushMaterial.SetFloat(BrushRadiusId, radiusWorld / scale);
             brushMaterial.SetFloat(BrushHardnessId, hardness);
             brushMaterial.SetFloat(EraseModeId, erase ? 1f : 0f);
+            brushMaterial.SetFloat(ClipBitsId, partMask != null ? CharacterParts.FillGroupBits(clipTo) : 0f);
             brushMaterial.SetTexture(BaseTexId, BaseTexture);
 
             commands.Clear();

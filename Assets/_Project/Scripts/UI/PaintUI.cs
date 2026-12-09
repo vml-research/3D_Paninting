@@ -68,8 +68,8 @@ namespace Wonju.PaintApp.UI
         IconButton doneButton;
         readonly Dictionary<PaintTool, IconButton> toolButtons = new();
         Slider _sizeSlider;
-        CanvasGroup _sizeGroup;
-        IconButton _stabilizeButton;
+        CanvasGroup _sizeGroup, _strokeOptionsGroup;
+        IconButton _stabilizeButton, _insideLinesButton;
         Image _sizePreview, _sizePreviewRing;
         IconButton undoButton, redoButton;
         Image currentColor;
@@ -329,9 +329,10 @@ namespace Wonju.PaintApp.UI
 
         void BuildPalette(Transform canvas)
         {
-            const float swatch = 44f, gap = 8f, pad = 12f, current = 72f, sizeSection = 236f;
+            const float swatch = 44f, gap = 8f, pad = 12f, current = 72f, sizeSection = 236f, options = 140f;
             float swatchesEnd = pad + current + 16f + 12 * swatch + 11 * gap;
-            float width = swatchesEnd + 18f + sizeSection + pad;
+            float sizeEnd = swatchesEnd + 18f + sizeSection;
+            float width = sizeEnd + 18f + options + pad;
             float height = pad + 2 * swatch + gap + pad;
             var bar = UIFactory.Rect("Palette", canvas, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(width, height));
             _palette = bar;
@@ -364,6 +365,10 @@ namespace Wonju.PaintApp.UI
             var divider = UIFactory.Rect("SizeDivider", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(swatchesEnd + 8f, 0f), new Vector2(2f, height - 2 * pad));
             divider.gameObject.AddComponent<Image>().color = UIStyle.Border;
             BuildSizeControl(UIFactory.Rect("BrushSize", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(swatchesEnd + 18f, 0f), new Vector2(sizeSection, height - 2 * pad)));
+
+            var optionsDivider = UIFactory.Rect("OptionsDivider", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(sizeEnd + 8f, 0f), new Vector2(2f, height - 2 * pad));
+            optionsDivider.gameObject.AddComponent<Image>().color = UIStyle.Border;
+            BuildStrokeOptions(UIFactory.Rect("StrokeOptions", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(sizeEnd + 18f, 0f), new Vector2(options, height - 2 * pad)));
         }
 
         /// <summary>
@@ -376,14 +381,6 @@ namespace Wonju.PaintApp.UI
             _sizeGroup = section.gameObject.AddComponent<CanvasGroup>();
             ui.Label(UIFactory.Rect("Label", section, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(110f, 28f)),
                 "붓 크기  [ ]", 18, true, UIStyle.Ink, TextAnchor.MiddleLeft);
-
-            // 손떨림 보정 켜기/끄기. 켜져 있으면 강조색 칸으로 보입니다.
-            var stabilize = UIFactory.Rect("Stabilize", section, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 2f), new Vector2(116f, 32f));
-            var stabilizeBackground = ui.RoundedImage(stabilize, Color.clear, 10f);
-            var stabilizeLabel = ui.Label(UIFactory.Stretch("Label", stabilize), "손떨림 보정", 16, false, UIStyle.Ink);
-            _stabilizeButton = stabilize.gameObject.AddComponent<IconButton>();
-            _stabilizeButton.Init(stabilizeBackground, null, stabilizeLabel, "켜면 붓이 마우스를 살짝 늦게 따라가서 선이 떨리지 않아요");
-            _stabilizeButton.Clicked += () => tools.SetStabilize(!tools.Stabilize);
 
             var sliderRect = UIFactory.Rect("Slider", section, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(section.sizeDelta.x - preview - 8f, 52f));
             sliderRect.gameObject.AddComponent<Image>().color = Color.clear; // 막대 어디를 눌러도 그 위치로
@@ -423,6 +420,31 @@ namespace Wonju.PaintApp.UI
             _sizePreviewRing.raycastTarget = false;
             _sizePreview = ui.CircleImage(UIFactory.Rect("Dot", previewRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero), UIStyle.Ink);
             _sizePreview.raycastTarget = false;
+        }
+
+        /// <summary>
+        /// 붓·지우개 획 옵션 두 개(켜면 강조색). 손떨림 보정과 선 안에만 칠하기.
+        /// 크기 막대처럼 채우기·스포이드일 때는 흐리게 막힙니다(_sizeGroup과 함께 RefreshTools에서).
+        /// </summary>
+        void BuildStrokeOptions(RectTransform section)
+        {
+            _strokeOptionsGroup = section.gameObject.AddComponent<CanvasGroup>();
+            _stabilizeButton = OptionChip(section, "손떨림 보정", "켜면 붓이 마우스를 살짝 늦게 따라가서 선이 떨리지 않아요", 0f);
+            _stabilizeButton.Clicked += () => tools.SetStabilize(!tools.Stabilize);
+            _insideLinesButton = OptionChip(section, "선 안에만", "켜면 칠하기 시작한 부위 밖으로 칠이 나가지 않아요 (얼굴, 옷 경계)", 1f);
+            _insideLinesButton.Clicked += () => tools.SetInsideLines(!tools.InsideLines);
+        }
+
+        IconButton OptionChip(RectTransform section, string text, string tip, float row)
+        {
+            float height = (section.sizeDelta.y - 8f) / 2f;
+            var rect = UIFactory.Rect(text, section, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -row * (height + 8f)), new Vector2(section.sizeDelta.x, height));
+            var background = ui.RoundedImage(rect, UIStyle.Hover, 12f);
+            var label = ui.Label(UIFactory.Stretch("Label", rect), text, 17, false, UIStyle.Ink);
+            var button = rect.gameObject.AddComponent<IconButton>();
+            button.Init(background, null, label, tip);
+            button.SetNormalColors(UIStyle.Hover, UIStyle.Ink); // 꺼져 있어도 누를 수 있는 칸으로 보이게
+            return button;
         }
 
         IconButton TextButton(RectTransform rect, string text, Action clicked)
@@ -804,8 +826,12 @@ namespace Wonju.PaintApp.UI
             _sizeGroup.alpha = sized ? 1f : UIStyle.DisabledAlpha;
             _sizeGroup.interactable = sized;
             _sizeGroup.blocksRaycasts = sized;
+            _strokeOptionsGroup.alpha = _sizeGroup.alpha;
+            _strokeOptionsGroup.interactable = sized;
+            _strokeOptionsGroup.blocksRaycasts = sized;
             _sizeSlider.SetValueWithoutNotify(tools.Size01);
             _stabilizeButton.SetSelected(tools.Stabilize);
+            _insideLinesButton.SetSelected(tools.InsideLines);
             // 미리보기 원: 막대 위치에 따라 6~44px, 지우개는 회색. 흰색도 보이도록 테두리 원을 2px 크게 깝니다.
             float diameter = Mathf.Lerp(6f, 44f, tools.Size01);
             _sizePreview.rectTransform.sizeDelta = new Vector2(diameter, diameter);

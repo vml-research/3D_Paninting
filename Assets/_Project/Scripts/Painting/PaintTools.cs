@@ -34,6 +34,8 @@ namespace Wonju.PaintApp
         [SerializeField] float radius = 0.03f;
         [Tooltip("손떨림 보정 (BrushStabilizer). 붓·지우개 획에 씁니다.")]
         [SerializeField] bool stabilize = true;
+        [Tooltip("선 안에만 칠하기. 붓·지우개 획이 시작한 부위(채우기 범위) 밖으로 나가지 않습니다.")]
+        [SerializeField] bool insideLines;
 
         PaintTool beforePicker = PaintTool.Brush;
         bool altPicker;
@@ -41,6 +43,7 @@ namespace Wonju.PaintApp
         Color defaultColor;
         float defaultRadius;
         bool defaultStabilize;
+        bool defaultInsideLines;
 
         readonly InputAction brushKey = new("Brush", InputActionType.Button, "<Keyboard>/b");
         readonly InputAction eraserKey = new("Eraser", InputActionType.Button, "<Keyboard>/e");
@@ -53,7 +56,7 @@ namespace Wonju.PaintApp
         readonly InputAction smallerKey = new("Smaller", InputActionType.Button, "<Keyboard>/leftBracket");
         readonly InputAction biggerKey = new("Bigger", InputActionType.Button, "<Keyboard>/rightBracket");
 
-        /// <summary>도구·색·크기·손떨림 보정 중 하나라도 바뀌면 호출됩니다.</summary>
+        /// <summary>도구·색·크기·손떨림 보정·선 안에만 칠하기 중 하나라도 바뀌면 호출됩니다.</summary>
         public event Action Changed;
 
         /// <summary>선택된 도구. Alt를 누르는 동안에는 Picker를 돌려줍니다.</summary>
@@ -62,6 +65,7 @@ namespace Wonju.PaintApp
         public Color Color => color;
         public float Radius => radius;
         public bool Stabilize => stabilize;
+        public bool InsideLines => insideLines;
         /// <summary>크기 막대 위치(0~1). 작은 크기를 세밀하게 고를 수 있도록 로그 눈금입니다.</summary>
         public float Size01 => RadiusToSlider(radius);
         public bool ShortcutsEnabled { get; set; } = true;
@@ -80,15 +84,17 @@ namespace Wonju.PaintApp
             defaultColor = color;
             defaultRadius = radius;
             defaultStabilize = stabilize;
+            defaultInsideLines = insideLines;
         }
 
-        /// <summary>회차 초기화: 시작할 때의 도구·색·크기·손떨림 보정으로 되돌립니다.</summary>
+        /// <summary>회차 초기화: 시작할 때의 도구·색·크기·손떨림 보정·선 안에만 칠하기로 되돌립니다.</summary>
         public void ResetToDefaults()
         {
             tool = defaultTool;
             color = defaultColor;
             radius = defaultRadius;
             stabilize = defaultStabilize;
+            insideLines = defaultInsideLines;
             beforePicker = PaintTool.Brush;
             Changed?.Invoke();
         }
@@ -153,6 +159,13 @@ namespace Wonju.PaintApp
         {
             if (stabilize == value) return;
             stabilize = value;
+            Changed?.Invoke();
+        }
+
+        public void SetInsideLines(bool value)
+        {
+            if (insideLines == value) return;
+            insideLines = value;
             Changed?.Invoke();
         }
 
