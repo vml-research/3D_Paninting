@@ -268,6 +268,19 @@ namespace Wonju.PaintApp
             headBone = bones[head];
         }
 
+        /// <summary>
+        /// 캐릭터를 정해진 방향에서 봅니다. 0 = 앞, 90 = 옆, 180 = 뒤. 거리와 회전 중심은 그대로라
+        /// 얼굴 보기 중에 누르면 머리를 옆·뒤에서 가까이 봅니다. 시점 버튼에서 호출합니다.
+        /// </summary>
+        public void ViewFrom(float degrees)
+        {
+            yaw = initialYaw + degrees;
+            pitch = initialPitch;
+        }
+
+        /// <summary>캐릭터를 옆으로 돌립니다. 양수면 오른쪽으로 끈 것과 같은 방향입니다.</summary>
+        public void Turn(float degrees) => yaw += degrees;
+
         /// <summary>보간 없이 목표 시점으로 즉시 이동합니다.</summary>
         public void SnapToTarget()
         {

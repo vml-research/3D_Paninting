@@ -9,14 +9,15 @@ namespace Wonju.PaintApp.UI
 {
     /// <summary>
     /// 색칠 앱 화면을 코드로 만들고 PaintTools·PaintController와 연결합니다.
-    /// 배치(1920×1080 기준): 왼쪽 도구 막대, 아래 24색 팔레트, 오른쪽 위 연결 상태와 완료, 오른쪽 아래 얼굴 보기·처음 보기와 마우스 안내.
+    /// 배치(1920×1080 기준): 왼쪽 도구 막대, 위 가운데 단계 표시, 아래 24색 팔레트, 오른쪽 위 연결 상태와 완료,
+    /// 오른쪽 아래 시점 버튼·얼굴 보기·처음 보기와 마우스 안내. 시작할 때마다 조작 안내를 한 번 띄웁니다.
     /// </summary>
     public class PaintUI : MonoBehaviour
     {
         [Serializable]
         public struct Icons
         {
-            public Sprite brush, eraser, fill, picker, undo, redo, viewReset, faceView, done, wifi, wifiOff, mouseLeft, mouseRight, mouseWheel;
+            public Sprite brush, eraser, fill, picker, undo, redo, viewReset, faceView, rotateLeft, rotateRight, done, wifi, wifiOff, mouseLeft, mouseRight, mouseWheel;
         }
 
         static readonly (string name, int rgb)[] Palette =
@@ -46,8 +47,11 @@ namespace Wonju.PaintApp.UI
             ("체형 1", -1f), ("체형 2", -0.5f), ("체형 3", 0f), ("체형 4", 0.5f), ("체형 5", 1f),
         };
 
-        /// <summary>왼쪽 막대 맨 위의 모드. 색칠은 도구·팔레트, 꾸미기는 장식 서랍, 체형은 체형 패널을 보여 줍니다.</summary>
+        /// <summary>왼쪽 막대 맨 위의 모드. 체형은 체형 패널, 색칠은 도구·팔레트, 꾸미기는 장식 서랍을 보여 줍니다.</summary>
         enum Mode { Paint, Decorate, Body }
+
+        /// <summary>시작과 새 회차의 첫 단계. 체형 셰이프가 없는 모델이면 SetMode가 색칠로 바꿉니다.</summary>
+        const Mode FirstMode = Mode.Body;
 
         [Header("에셋")]
         [SerializeField] Font regularFont;
@@ -82,6 +86,8 @@ namespace Wonju.PaintApp.UI
         readonly List<(float build, IconButton button)> _bodyButtons = new();
         readonly List<IconButton> _transformButtons = new();
         readonly List<(string bone, IconButton button)> _boneButtons = new();
+        readonly List<(Mode mode, IconButton button)> _stepButtons = new();
+        RectTransform _guide;
         Mode _mode;
         bool _scanTabOpen;
         bool _inputEnabled = true;
@@ -106,6 +112,7 @@ namespace Wonju.PaintApp.UI
             BuildDrawer(canvas);
             BuildBodyPanel(canvas);
             BuildSelectionBar(canvas);
+            BuildSteps(canvas);
 
             frontPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewFront", antiAliasing = 4 };
             backPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewBack", antiAliasing = 4 };
@@ -113,7 +120,10 @@ namespace Wonju.PaintApp.UI
             dialog.Submitted += OnSubmit;
             dialog.Closed += () => SetPaintingEnabled(true);
 
-            toast = UIFactory.Rect("Toast", canvas, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(320f, 56f));
+            BuildGuide(canvas);
+
+            // 단계 표시 아래에 뜹니다.
+            toast = UIFactory.Rect("Toast", canvas, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(320f, 56f));
             ui.RoundedImage(toast, UIStyle.TooltipBg, 16f).raycastTarget = false;
             toastText = ui.Label(UIFactory.Stretch("Text", toast), "", 22, true, Color.white);
             toast.gameObject.SetActive(false);
@@ -122,7 +132,8 @@ namespace Wonju.PaintApp.UI
 
             SetStudent(null);
             SetConnection(null);
-            SetMode(Mode.Paint);
+            SetMode(FirstMode);
+            ShowGuide();
         }
 
         void OnEnable()
@@ -180,8 +191,9 @@ namespace Wonju.PaintApp.UI
             doneButton.SetLabel("완료");
             if (dialog.IsOpen) dialog.Close();
             dialog.ClearNickName();
-            SetMode(Mode.Paint);
+            SetMode(FirstMode);
             ShowToast("새 회차를 시작했어요");
+            ShowGuide();
         }
 
         /// <summary>화면 위쪽 가운데에 잠깐 보이는 안내. 운영자 동작을 확인하는 용도입니다.</summary>
@@ -197,7 +209,20 @@ namespace Wonju.PaintApp.UI
         {
             if (toast.gameObject.activeSelf && Time.unscaledTime >= toastHideAt)
                 toast.gameObject.SetActive(false);
+            // 안내는 화면 아무 곳이나 누르거나(GuideCatcher) 아무 키나 누르면 닫힙니다.
+            if (_guide.gameObject.activeSelf && UnityEngine.InputSystem.Keyboard.current != null
+                && UnityEngine.InputSystem.Keyboard.current.anyKey.wasPressedThisFrame)
+                HideGuide();
         }
+
+        /// <summary>처음 시작과 새 회차마다 띄우는 마우스 조작 안내. 학생마다 한 번씩 봅니다.</summary>
+        public void ShowGuide()
+        {
+            _guide.gameObject.SetActive(true);
+            _guide.SetAsLastSibling();
+        }
+
+        void HideGuide() => _guide.gameObject.SetActive(false);
 
         // ───────────────────────── 화면 구성 ─────────────────────────
 
@@ -251,11 +276,11 @@ namespace Wonju.PaintApp.UI
             var bar = UIFactory.Rect("Toolbar", canvas, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(width, 588f));
             ui.RoundedImage(bar, UIStyle.Panel, 20f);
             float y = -pad;
+            _bodyModeButton = TextButton(UIFactory.Rect("BodyMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "체형", () => SetMode(Mode.Body));
+            y -= 52f;
             _paintModeButton = TextButton(UIFactory.Rect("PaintMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "색칠", () => SetMode(Mode.Paint));
             y -= 52f;
             _decorateModeButton = TextButton(UIFactory.Rect("DecorateMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "꾸미기", () => SetMode(Mode.Decorate));
-            y -= 52f;
-            _bodyModeButton = TextButton(UIFactory.Rect("BodyMode", bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(inner, 44f)), "체형", () => SetMode(Mode.Body));
             y -= 60f;
 
             (PaintTool tool, Sprite icon, string label, string tip)[] items =
@@ -444,7 +469,7 @@ namespace Wonju.PaintApp.UI
         {
             const float pad = 12f, row = 64f, title = 56f;
             _bodyPanel = UIFactory.Rect("BodyPanel", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -112f),
-                new Vector2(320f, pad + title + BodyPresets.Length * row + pad));
+                new Vector2(320f, pad + title + (BodyPresets.Length + 1) * row + pad));
             ui.RoundedImage(_bodyPanel, UIStyle.Panel, 20f);
             ui.Label(UIFactory.Rect("Title", _bodyPanel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -pad), new Vector2(272f, 44f)),
                 "체형 고르기", 22, true, UIStyle.Ink, TextAnchor.MiddleLeft);
@@ -459,6 +484,11 @@ namespace Wonju.PaintApp.UI
                 button.Clicked += () => { if (_body != null) _body.SetBuild(build); };
                 _bodyButtons.Add((build, button));
             }
+
+            // 체형을 고른 뒤 다음 단계로
+            var next = UIFactory.Rect("Next", _bodyPanel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -pad - title - BodyPresets.Length * row - 8f), new Vector2(296f, 56f));
+            var nextButton = TextButton(next, "다음: 색칠하기 ›", () => SetMode(Mode.Paint));
+            nextButton.SetNormalColors(UIStyle.Accent, Color.white);
             RefreshBody();
         }
 
@@ -590,6 +620,11 @@ namespace Wonju.PaintApp.UI
             _decorateModeButton.SetInteractable(CanDecorate);
             _bodyModeButton.SetSelected(_mode == Mode.Body);
             _bodyModeButton.SetInteractable(CanShapeBody);
+            foreach (var (step, button) in _stepButtons)
+            {
+                button.SetSelected(step == _mode);
+                button.SetInteractable(step == Mode.Paint || step == Mode.Decorate && CanDecorate || step == Mode.Body && CanShapeBody);
+            }
             foreach (var button in toolButtons.Values) button.gameObject.SetActive(_painting);
             _toolDivider.gameObject.SetActive(_painting);
             _palette.gameObject.SetActive(_painting);
@@ -638,6 +673,103 @@ namespace Wonju.PaintApp.UI
             ViewButton(canvas, "ViewReset", icons.viewReset, "처음 보기 (Home)", "캐릭터를 정면으로 (Home)", y, width).Clicked += orbit.ResetView;
             y += 60f + 12f;
             ViewButton(canvas, "FaceView", icons.faceView, "얼굴 보기 (F)", "얼굴을 가까이 보며 칠해요 (F)", y, width).Clicked += orbit.FocusFace;
+            y += 60f + 12f;
+            BuildTurnButtons(canvas, y, width);
+        }
+
+        /// <summary>
+        /// ◀ 앞 옆 뒤 ▶ 시점 버튼. 우클릭 드래그를 몰라도 캐릭터를 돌려 볼 수 있습니다.
+        /// 화살표는 45°씩, 앞·옆·뒤는 그 방향으로 바로 갑니다(가까이 본 상태는 유지).
+        /// </summary>
+        void BuildTurnButtons(Transform canvas, float y, float width)
+        {
+            const float pad = 8f, gap = 4f, height = 60f;
+            var row = UIFactory.Rect("TurnButtons", canvas, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, y), new Vector2(width, height));
+            ui.RoundedImage(row, UIStyle.Panel, 16f);
+            float button = (width - 2f * pad - 4f * gap) / 5f;
+            (Sprite icon, string text, string tip, Action clicked)[] items =
+            {
+                (icons.rotateLeft, null, "왼쪽으로 돌리기", () => orbit.Turn(-45f)),
+                (null, "앞", "앞에서 보기", () => orbit.ViewFrom(0f)),
+                (null, "옆", "옆에서 보기", () => orbit.ViewFrom(90f)),
+                (null, "뒤", "뒤에서 보기", () => orbit.ViewFrom(180f)),
+                (icons.rotateRight, null, "오른쪽으로 돌리기", () => orbit.Turn(45f)),
+            };
+            for (int i = 0; i < items.Length; i++)
+            {
+                var rt = UIFactory.Rect(items[i].tip, row, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(pad + i * (button + gap), 0f), new Vector2(button, height - 2f * pad));
+                var bg = ui.RoundedImage(rt, Color.clear, 12f);
+                var icon = items[i].icon != null
+                    ? UIFactory.IconImage(UIFactory.Rect("Icon", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(28f, 28f)), items[i].icon, UIStyle.Ink)
+                    : null;
+                var label = items[i].text != null ? ui.Label(UIFactory.Stretch("Label", rt), items[i].text, 20, false, UIStyle.Ink) : null;
+                var b = rt.gameObject.AddComponent<IconButton>();
+                b.Init(bg, icon, label, items[i].tip);
+                b.Clicked += items[i].clicked;
+            }
+        }
+
+        /// <summary>
+        /// 위 가운데 단계 표시 ① 체형 › ② 색칠 › ③ 꾸미기 › ④ 완료. 몸 모양을 먼저 정해야 칠할 때 완성된 모습을 보며 칠할 수 있어서 체형이 먼저입니다. 지금 단계를 강조하고, 눌러서 그 단계로 갈 수 있습니다.
+        /// 왼쪽 막대의 모드 버튼과 같은 동작입니다.
+        /// </summary>
+        void BuildSteps(Transform canvas)
+        {
+            const float pad = 6f, chip = 112f, arrow = 22f, height = 52f;
+            (string text, Mode? mode)[] steps = { ("① 체형", Mode.Body), ("② 색칠", Mode.Paint), ("③ 꾸미기", Mode.Decorate), ("④ 완료", null) };
+            float width = 2f * pad + steps.Length * chip + (steps.Length - 1) * arrow;
+            var bar = UIFactory.Rect("Steps", canvas, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(width, height));
+            ui.RoundedImage(bar, UIStyle.Panel, 18f);
+            float x = pad;
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (i > 0)
+                {
+                    ui.Label(UIFactory.Rect("Arrow", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(arrow, height)),
+                        "›", 24, false, UIStyle.Quiet).raycastTarget = false;
+                    x += arrow;
+                }
+                var mode = steps[i].mode;
+                var button = TextButton(UIFactory.Rect(steps[i].text, bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(chip, height - 2f * pad)),
+                    steps[i].text, mode.HasValue ? () => SetMode(mode.Value) : OpenDialog);
+                if (mode.HasValue) _stepButtons.Add((mode.Value, button));
+                x += chip;
+            }
+        }
+
+        void BuildGuide(Transform canvas)
+        {
+            _guide = UIFactory.Stretch("Guide", canvas);
+            _guide.gameObject.AddComponent<Image>().color = UIStyle.Dim; // 뒤의 캐릭터·버튼이 눌리지 않게 막습니다
+            _guide.gameObject.AddComponent<GuideCatcher>().Pressed += HideGuide;
+
+            var card = UIFactory.Rect("Card", _guide, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 400f));
+            ui.RoundedImage(card, Color.white, 24f).raycastTarget = false;
+            ui.Label(UIFactory.Rect("Title", card, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(480f, 44f)),
+                "마우스로 이렇게 해요", 32, true, UIStyle.Ink).raycastTarget = false;
+            (Sprite icon, string text)[] rows =
+            {
+                (icons.mouseLeft, "왼쪽 버튼: 칠하기"),
+                (icons.mouseRight, "오른쪽 버튼 끌기: 돌리기"),
+                (icons.mouseWheel, "휠: 크게 보기"),
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float y = -100f - i * 72f;
+                UIFactory.IconImage(UIFactory.Rect("Icon", card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, y), new Vector2(52f, 52f)), rows[i].icon, UIStyle.Accent).raycastTarget = false;
+                ui.Label(UIFactory.Rect("Text", card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(172f, y), new Vector2(340f, 52f)),
+                    rows[i].text, 28, false, UIStyle.Ink, TextAnchor.MiddleLeft).raycastTarget = false;
+            }
+            ui.Label(UIFactory.Rect("Start", card, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(480f, 36f)),
+                "아무 곳이나 누르면 시작해요", 22, true, UIStyle.Accent).raycastTarget = false;
+            _guide.gameObject.SetActive(false);
+        }
+
+        /// <summary>안내 화면 어디를 눌러도(왼쪽·오른쪽 버튼 모두) 닫히게 합니다.</summary>
+        sealed class GuideCatcher : MonoBehaviour, IPointerDownHandler
+        {
+            public event Action Pressed;
+            public void OnPointerDown(PointerEventData eventData) => Pressed?.Invoke();
         }
 
         IconButton ViewButton(Transform canvas, string name, Sprite sprite, string text, string tip, float y, float width)

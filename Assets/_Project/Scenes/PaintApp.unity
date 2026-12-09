@@ -172,6 +172,8 @@ MonoBehaviour:
     redo: {fileID: 21300000, guid: 7893e37dc92f88f43aad7dcd07098c13, type: 3}
     viewReset: {fileID: 21300000, guid: ca1e6a50e15d35b48866b197bc9027b6, type: 3}
     faceView: {fileID: 21300000, guid: 41abd18354d38bd4c8d45a468bf5cfc9, type: 3}
+    rotateLeft: {fileID: 21300000, guid: a6320cdac27da1741b165cadd4eae716, type: 3}
+    rotateRight: {fileID: 21300000, guid: 538d5682745c8f34fa9055c151de3f77, type: 3}
     done: {fileID: 21300000, guid: efa0aa928210e4b49b6afe684afe181c, type: 3}
     wifi: {fileID: 21300000, guid: c36bf17d91e713845969177c722a1a34, type: 3}
     wifiOff: {fileID: 21300000, guid: e304bfddecf4b5d42a5a00b135954457, type: 3}
