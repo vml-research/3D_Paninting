@@ -8,7 +8,8 @@ namespace Wonju.PaintApp
 {
     /// <summary>
     /// 좌클릭을 누른 자리에 따라 나눕니다. 캐릭터 위면 현재 도구(붓·지우개 획, 채우기, 스포이드), 배경이면 회전.
-    /// 한 번 시작한 동작은 버튼을 놓을 때까지 바뀌지 않습니다. 되돌리기 기록과 Ctrl+Z·Ctrl+Y도 여기서 처리합니다.
+    /// 한 번 시작한 동작은 버튼을 놓을 때까지 바뀌지 않습니다. 손떨림 보정이 켜져 있으면 획은 마우스가 아니라
+    /// 마우스에 줄로 끌려가는 점(BrushStabilizer)을 따라 칠하고, 버튼을 놓을 때 남은 거리를 이어 줍니다. 되돌리기 기록과 Ctrl+Z·Ctrl+Y도 여기서 처리합니다.
     /// </summary>
     public class PaintController : MonoBehaviour
     {
@@ -47,6 +48,7 @@ namespace Wonju.PaintApp
         DragMode mode;
         PaintTool strokeTool;
         Vector2 pressScreen, lastScreen;
+        Vector2 brushScreen; // 획에서 실제로 칠하는 화면 위치 (손떨림 보정이 꺼져 있으면 마우스와 같음)
         bool hasLastHit;
         Vector3 lastPoint;
         Vector2Int pickerPixel = new(-1, -1);
@@ -119,9 +121,15 @@ namespace Wonju.PaintApp
                 Continue(screen);
 
             if (!press.IsPressed())
+            {
+                if (mode == DragMode.Stroke) EndStroke(screen);
                 mode = DragMode.None;
+            }
 
-            UpdateHover(overUI, hasHit, hit);
+            // 보정 중인 획은 붓 원을 실제로 칠하는 자리에 보여 주고, 마우스 화살표도 보여 줘 줄로 끄는 느낌이 보이게 합니다.
+            bool stabilizing = mode == DragMode.Stroke && tools.Stabilize;
+            if (stabilizing) hasHit = !overUI && Raycast(brushScreen, out hit);
+            UpdateHover(overUI, hasHit, hit, stabilizing);
             lastScreen = screen;
         }
 
@@ -160,6 +168,7 @@ namespace Wonju.PaintApp
                     History.Record(canvas.Canvas);
                     strokeTool = tools.Tool;
                     hasLastHit = false;
+                    brushScreen = screen;
                     mode = DragMode.Stroke;
                     PaintHit(hit);
                     break;
@@ -184,7 +193,11 @@ namespace Wonju.PaintApp
             switch (mode)
             {
                 case DragMode.Stroke:
-                    PaintAlong(lastScreen, screen);
+                    var next = tools.Stabilize
+                        ? BrushStabilizer.Follow(brushScreen, screen, BrushStabilizer.StringLength(Screen.height))
+                        : screen;
+                    if (next != brushScreen) PaintAlong(brushScreen, next);
+                    brushScreen = next;
                     break;
                 case DragMode.BackgroundPending:
                     if (Vector2.Distance(screen, pressScreen) >= backgroundDragThreshold)
@@ -197,6 +210,16 @@ namespace Wonju.PaintApp
                     orbit.Orbit(screen - lastScreen);
                     break;
             }
+        }
+
+        /// <summary>
+        /// 버튼을 놓을 때 칠하는 점이 아직 마우스에 못 미쳤으면(줄 길이만큼) 그 사이를 곧게 이어 줍니다.
+        /// 안 그러면 눈·입처럼 짧은 획이 줄 길이만큼 덜 그려집니다.
+        /// </summary>
+        void EndStroke(Vector2 screen)
+        {
+            if (screen != brushScreen) PaintAlong(brushScreen, screen);
+            brushScreen = screen;
         }
 
         /// <summary>화면 좌표 두 점 사이를 일정 간격으로 따라가며 칠합니다.</summary>
@@ -226,8 +249,9 @@ namespace Wonju.PaintApp
             hasLastHit = true;
         }
 
-        void UpdateHover(bool overUI, bool hasHit, RaycastHit hit)
+        void UpdateHover(bool overUI, bool hasHit, RaycastHit hit, bool showPointer)
         {
+            var strokeCursor = showPointer ? SystemCursor.Default : SystemCursor.Hidden;
             if (mode is DragMode.BackgroundPending or DragMode.BackgroundRotate)
             {
                 ShowRing(false);
@@ -244,7 +268,7 @@ namespace Wonju.PaintApp
             {
                 ShowRing(false);
                 canvas.HighlightPart = CharacterPart.None;
-                SetSystemCursor(mode == DragMode.Stroke ? SystemCursor.Hidden : SystemCursor.Rotate);
+                SetSystemCursor(mode == DragMode.Stroke ? strokeCursor : SystemCursor.Rotate);
                 return;
             }
 
@@ -254,11 +278,11 @@ namespace Wonju.PaintApp
             {
                 case PaintTool.Brush:
                     brushCursor.Show(hit.point, hit.normal, tools.Radius, BrushCursor.ModeBrush, tools.Color);
-                    SetSystemCursor(SystemCursor.Hidden);
+                    SetSystemCursor(strokeCursor);
                     break;
                 case PaintTool.Eraser:
                     brushCursor.Show(hit.point, hit.normal, tools.Radius, BrushCursor.ModeEraser, Color.white);
-                    SetSystemCursor(SystemCursor.Hidden);
+                    SetSystemCursor(strokeCursor);
                     break;
                 case PaintTool.Picker:
                     brushCursor.Show(hit.point, hit.normal, pickerCursorRadius, BrushCursor.ModePicker, PickerPreview(hit.textureCoord));

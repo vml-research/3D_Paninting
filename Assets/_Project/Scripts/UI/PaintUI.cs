@@ -65,6 +65,7 @@ namespace Wonju.PaintApp.UI
         readonly Dictionary<PaintTool, IconButton> toolButtons = new();
         Slider _sizeSlider;
         CanvasGroup _sizeGroup;
+        IconButton _stabilizeButton;
         Image _sizePreview, _sizePreviewRing;
         IconButton undoButton, redoButton;
         Image currentColor;
@@ -348,8 +349,16 @@ namespace Wonju.PaintApp.UI
         {
             const float preview = 52f, handle = 28f;
             _sizeGroup = section.gameObject.AddComponent<CanvasGroup>();
-            ui.Label(UIFactory.Rect("Label", section, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(160f, 28f)),
+            ui.Label(UIFactory.Rect("Label", section, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(110f, 28f)),
                 "붓 크기  [ ]", 18, true, UIStyle.Ink, TextAnchor.MiddleLeft);
+
+            // 손떨림 보정 켜기/끄기. 켜져 있으면 강조색 칸으로 보입니다.
+            var stabilize = UIFactory.Rect("Stabilize", section, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 2f), new Vector2(116f, 32f));
+            var stabilizeBackground = ui.RoundedImage(stabilize, Color.clear, 10f);
+            var stabilizeLabel = ui.Label(UIFactory.Stretch("Label", stabilize), "손떨림 보정", 16, false, UIStyle.Ink);
+            _stabilizeButton = stabilize.gameObject.AddComponent<IconButton>();
+            _stabilizeButton.Init(stabilizeBackground, null, stabilizeLabel, "켜면 붓이 마우스를 살짝 늦게 따라가서 선이 떨리지 않아요");
+            _stabilizeButton.Clicked += () => tools.SetStabilize(!tools.Stabilize);
 
             var sliderRect = UIFactory.Rect("Slider", section, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(section.sizeDelta.x - preview - 8f, 52f));
             sliderRect.gameObject.AddComponent<Image>().color = Color.clear; // 막대 어디를 눌러도 그 위치로
@@ -656,6 +665,7 @@ namespace Wonju.PaintApp.UI
             _sizeGroup.interactable = sized;
             _sizeGroup.blocksRaycasts = sized;
             _sizeSlider.SetValueWithoutNotify(tools.Size01);
+            _stabilizeButton.SetSelected(tools.Stabilize);
             // 미리보기 원: 막대 위치에 따라 6~44px, 지우개는 회색. 흰색도 보이도록 테두리 원을 2px 크게 깝니다.
             float diameter = Mathf.Lerp(6f, 44f, tools.Size01);
             _sizePreview.rectTransform.sizeDelta = new Vector2(diameter, diameter);

@@ -32,12 +32,15 @@ namespace Wonju.PaintApp
         [Tooltip("붓·지우개 반지름 (m)")]
         [Range(MinRadius, MaxRadius)]
         [SerializeField] float radius = 0.03f;
+        [Tooltip("손떨림 보정 (BrushStabilizer). 붓·지우개 획에 씁니다.")]
+        [SerializeField] bool stabilize = true;
 
         PaintTool beforePicker = PaintTool.Brush;
         bool altPicker;
         PaintTool defaultTool;
         Color defaultColor;
         float defaultRadius;
+        bool defaultStabilize;
 
         readonly InputAction brushKey = new("Brush", InputActionType.Button, "<Keyboard>/b");
         readonly InputAction eraserKey = new("Eraser", InputActionType.Button, "<Keyboard>/e");
@@ -50,7 +53,7 @@ namespace Wonju.PaintApp
         readonly InputAction smallerKey = new("Smaller", InputActionType.Button, "<Keyboard>/leftBracket");
         readonly InputAction biggerKey = new("Bigger", InputActionType.Button, "<Keyboard>/rightBracket");
 
-        /// <summary>도구·색·크기 중 하나라도 바뀌면 호출됩니다.</summary>
+        /// <summary>도구·색·크기·손떨림 보정 중 하나라도 바뀌면 호출됩니다.</summary>
         public event Action Changed;
 
         /// <summary>선택된 도구. Alt를 누르는 동안에는 Picker를 돌려줍니다.</summary>
@@ -58,6 +61,7 @@ namespace Wonju.PaintApp
         public PaintTool SelectedTool => tool;
         public Color Color => color;
         public float Radius => radius;
+        public bool Stabilize => stabilize;
         /// <summary>크기 막대 위치(0~1). 작은 크기를 세밀하게 고를 수 있도록 로그 눈금입니다.</summary>
         public float Size01 => RadiusToSlider(radius);
         public bool ShortcutsEnabled { get; set; } = true;
@@ -75,14 +79,16 @@ namespace Wonju.PaintApp
             defaultTool = tool;
             defaultColor = color;
             defaultRadius = radius;
+            defaultStabilize = stabilize;
         }
 
-        /// <summary>회차 초기화: 시작할 때의 도구·색·크기로 되돌립니다.</summary>
+        /// <summary>회차 초기화: 시작할 때의 도구·색·크기·손떨림 보정으로 되돌립니다.</summary>
         public void ResetToDefaults()
         {
             tool = defaultTool;
             color = defaultColor;
             radius = defaultRadius;
+            stabilize = defaultStabilize;
             beforePicker = PaintTool.Brush;
             Changed?.Invoke();
         }
@@ -140,6 +146,13 @@ namespace Wonju.PaintApp
             value = Mathf.Clamp(value, MinRadius, MaxRadius);
             if (Mathf.Approximately(radius, value)) return;
             radius = value;
+            Changed?.Invoke();
+        }
+
+        public void SetStabilize(bool value)
+        {
+            if (stabilize == value) return;
+            stabilize = value;
             Changed?.Invoke();
         }
 
