@@ -9,14 +9,14 @@ namespace Wonju.PaintApp.UI
 {
     /// <summary>
     /// 색칠 앱 화면을 코드로 만들고 PaintTools·PaintController와 연결합니다.
-    /// 배치(1920×1080 기준): 왼쪽 도구 막대, 아래 24색 팔레트, 오른쪽 위 연결 상태와 완료, 오른쪽 아래 처음 보기와 마우스 안내.
+    /// 배치(1920×1080 기준): 왼쪽 도구 막대, 아래 24색 팔레트, 오른쪽 위 연결 상태와 완료, 오른쪽 아래 얼굴 보기·처음 보기와 마우스 안내.
     /// </summary>
     public class PaintUI : MonoBehaviour
     {
         [Serializable]
         public struct Icons
         {
-            public Sprite brush, eraser, fill, picker, undo, redo, viewReset, done, wifi, wifiOff, mouseLeft, mouseRight, mouseWheel;
+            public Sprite brush, eraser, fill, picker, undo, redo, viewReset, faceView, done, wifi, wifiOff, mouseLeft, mouseRight, mouseWheel;
         }
 
         static readonly (string name, int rgb)[] Palette =
@@ -634,15 +634,23 @@ namespace Wonju.PaintApp.UI
             HintRow(hint, icons.mouseRight, "오른쪽: 돌리기", 1);
             HintRow(hint, icons.mouseWheel, "휠: 크게 보기", 2);
 
-            var reset = UIFactory.Rect("ViewReset", canvas, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 24f + 140f + 12f), new Vector2(width, 60f));
-            ui.RoundedImage(reset, UIStyle.Panel, 16f);
-            var bg = ui.RoundedImage(UIFactory.Stretch("Background", reset), Color.clear, 16f);
-            var icon = UIFactory.IconImage(UIFactory.Rect("Icon", reset, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(30f, 30f)), icons.viewReset, UIStyle.Ink);
-            var label = ui.Label(UIFactory.Rect("Label", reset, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(62f, 0f), new Vector2(170f, 32f)),
-                "처음 보기 (Home)", 20, false, UIStyle.Ink, TextAnchor.MiddleLeft);
+            float y = 24f + 140f + 12f;
+            ViewButton(canvas, "ViewReset", icons.viewReset, "처음 보기 (Home)", "캐릭터를 정면으로 (Home)", y, width).Clicked += orbit.ResetView;
+            y += 60f + 12f;
+            ViewButton(canvas, "FaceView", icons.faceView, "얼굴 보기 (F)", "얼굴을 가까이 보며 칠해요 (F)", y, width).Clicked += orbit.FocusFace;
+        }
+
+        IconButton ViewButton(Transform canvas, string name, Sprite sprite, string text, string tip, float y, float width)
+        {
+            var rect = UIFactory.Rect(name, canvas, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, y), new Vector2(width, 60f));
+            ui.RoundedImage(rect, UIStyle.Panel, 16f);
+            var bg = ui.RoundedImage(UIFactory.Stretch("Background", rect), Color.clear, 16f);
+            var icon = UIFactory.IconImage(UIFactory.Rect("Icon", rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(30f, 30f)), sprite, UIStyle.Ink);
+            var label = ui.Label(UIFactory.Rect("Label", rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(62f, 0f), new Vector2(170f, 32f)),
+                text, 20, false, UIStyle.Ink, TextAnchor.MiddleLeft);
             var button = bg.gameObject.AddComponent<IconButton>();
-            button.Init(bg, icon, label, "캐릭터를 정면으로 (Home)");
-            button.Clicked += orbit.ResetView;
+            button.Init(bg, icon, label, tip);
+            return button;
         }
 
         void HintRow(RectTransform panel, Sprite sprite, string text, int row)

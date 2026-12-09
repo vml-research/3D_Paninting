@@ -1,11 +1,13 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using Wonju.CharacterShared;
 
 namespace Wonju.PaintApp
 {
     /// <summary>
-    /// 캐릭터를 중심으로 도는 카메라. 우클릭 드래그로 회전, 휠로 커서 위치를 향해 확대·축소, Home 키로 시점 초기화.
+    /// 캐릭터를 중심으로 도는 카메라. 우클릭 드래그로 회전, 휠로 커서 위치를 향해 확대·축소, Home 키로 시점 초기화,
+    /// F 키로 얼굴 보기(정면에서 머리가 화면을 채우도록 다가감).
     /// 좌클릭은 칠하기에 쓰므로 여기서는 다루지 않습니다. 조명은 카메라를 따라와 어느 면을 봐도 같은 밝기입니다.
     /// </summary>
     [RequireComponent(typeof(Camera))]
@@ -20,7 +22,8 @@ namespace Wonju.PaintApp
         [SerializeField] float maxPitch = 85f;
 
         [Header("확대·축소")]
-        [SerializeField] float minDistance = 0.6f;
+        [Tooltip("가장 가까이 갈 수 있는 거리. 눈·입을 칠할 만큼 가까이 (화면 높이에 얼굴 절반쯤).")]
+        [SerializeField] float minDistance = 0.25f;
         [SerializeField] float maxDistance = 4f;
         [Tooltip("휠 한 칸에 거리가 줄어드는 비율")]
         [SerializeField] float zoomPerNotch = 0.12f;
@@ -29,6 +32,14 @@ namespace Wonju.PaintApp
         [SerializeField] float initialYaw = 180f;
         [SerializeField] float initialPitch = 10f;
         [SerializeField] float initialDistance = 2.6f;
+
+        [Header("얼굴 보기")]
+        [Tooltip("얼굴 보기에서 머리가 화면 높이의 이만큼을 차지합니다.")]
+        [Range(0.3f, 1f)]
+        [SerializeField] float faceFill = 0.7f;
+        [Tooltip("얼굴을 화면 높이의 이만큼 위로 올립니다. 아래 팔레트에 턱이 가리지 않게.")]
+        [SerializeField] float faceLift = 0.06f;
+        [SerializeField] float facePitch = 5f;
 
         [Header("헤드라이트")]
         [Tooltip("카메라를 따라 회전하는 조명. 비우면 조명을 움직이지 않습니다.")]
@@ -43,6 +54,7 @@ namespace Wonju.PaintApp
         readonly InputAction pointerDelta = new("PointerDelta", InputActionType.Value, "<Pointer>/delta");
         readonly InputAction scroll = new("Scroll", InputActionType.Value, "<Mouse>/scroll/y");
         readonly InputAction resetView = new("ResetView", InputActionType.Button, "<Keyboard>/home");
+        readonly InputAction faceView = new("FaceView", InputActionType.Button, "<Keyboard>/f");
 
         Camera cam;
         float yaw, pitch, distance;
@@ -50,6 +62,11 @@ namespace Wonju.PaintApp
         float currentYaw, currentPitch, currentDistance;
         Vector3 currentPivotOffset;
         bool dragging;
+        // 얼굴 보기용: 머리 본과, 그 본 공간에서의 머리 중심·반지름 (처음 쓸 때 메쉬에서 계산)
+        bool faceSearched;
+        Transform headBone;
+        Vector3 headCenterLocal;
+        float headRadius;
 
         Vector3 TargetCenter => target != null ? target.bounds.center : Vector3.zero;
         public Vector3 Pivot => TargetCenter + currentPivotOffset;
@@ -83,6 +100,7 @@ namespace Wonju.PaintApp
             pointerDelta.Enable();
             scroll.Enable();
             resetView.Enable();
+            faceView.Enable();
         }
 
         void OnDisable()
@@ -91,6 +109,7 @@ namespace Wonju.PaintApp
             pointerDelta.Disable();
             scroll.Disable();
             resetView.Disable();
+            faceView.Disable();
             dragging = false;
         }
 
@@ -110,6 +129,8 @@ namespace Wonju.PaintApp
 
             if (resetView.WasPressedThisFrame())
                 ResetView();
+            if (faceView.WasPressedThisFrame())
+                FocusFace();
         }
 
         void LateUpdate()
@@ -174,6 +195,77 @@ namespace Wonju.PaintApp
             pitch = initialPitch;
             distance = Mathf.Clamp(initialDistance, minDistance, maxDistance);
             pivotOffset = Vector3.zero;
+        }
+
+        /// <summary>
+        /// 얼굴 보기: 정면에서 머리 중심을 보며, 머리가 화면 높이의 faceFill만큼 차도록 다가갑니다. UI 버튼에서도 호출합니다.
+        /// 거기서 휠로 더 확대하거나, 휠로 멀어지면 처음 시점 쪽으로 돌아갑니다.
+        /// </summary>
+        public void FocusFace()
+        {
+            if (!TryGetHead(out var center, out float radius))
+                return;
+            float halfHeight = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            yaw = initialYaw;
+            pitch = facePitch;
+            distance = Mathf.Clamp(radius / (faceFill * halfHeight), minDistance, maxDistance);
+            // 회전 중심을 화면 높이의 faceLift만큼 아래로 두면 얼굴은 그만큼 위로 보입니다.
+            float viewHeight = 2f * halfHeight * distance;
+            pivotOffset = center - Vector3.up * (faceLift * viewHeight) - TargetCenter;
+        }
+
+        /// <summary>
+        /// 머리 중심(월드)과 반지름. 머리 본에 주로 묶인 정점들의 평균과, 거기서 떨어진 거리의 90% 값입니다.
+        /// 본 공간에 저장해 두므로 캐릭터를 옮겨도 맞습니다. 머리 본을 못 찾으면 false.
+        /// </summary>
+        bool TryGetHead(out Vector3 center, out float radius)
+        {
+            if (!faceSearched)
+            {
+                faceSearched = true;
+                FindHead();
+            }
+            center = headBone != null ? headBone.TransformPoint(headCenterLocal) : Vector3.zero;
+            radius = headBone != null ? headRadius * headBone.lossyScale.y : 0f;
+            return headBone != null && radius > 0f;
+        }
+
+        void FindHead()
+        {
+            if (target is not SkinnedMeshRenderer skin || skin.sharedMesh == null || !skin.sharedMesh.isReadable)
+                return;
+            var mesh = skin.sharedMesh;
+            var bones = skin.bones;
+            var weights = mesh.boneWeights;
+            var vertices = mesh.vertices;
+            var bindposes = mesh.bindposes;
+
+            // 머리 부위 본 중 가장 많은 정점을 맡은 본 (목 본이 아니라 머리 본)
+            var count = new int[bones.Length];
+            foreach (var w in weights) count[w.boneIndex0]++; // Unity는 가중치 큰 순으로 정렬해 둠
+            int head = -1;
+            for (int b = 0; b < bones.Length; b++)
+                if (bones[b] != null && CharacterParts.FromBoneName(bones[b].name) == CharacterPart.Head && (head < 0 || count[b] > count[head]))
+                    head = b;
+            if (head < 0 || count[head] == 0)
+                return;
+
+            var sum = Vector3.zero;
+            var local = new System.Collections.Generic.List<Vector3>();
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                if (weights[v].boneIndex0 != head) continue;
+                var p = bindposes[head].MultiplyPoint3x4(vertices[v]);
+                local.Add(p);
+                sum += p;
+            }
+            headCenterLocal = sum / local.Count;
+            var distances = new float[local.Count];
+            for (int i = 0; i < local.Count; i++)
+                distances[i] = (local[i] - headCenterLocal).magnitude;
+            System.Array.Sort(distances);
+            headRadius = distances[Mathf.Min(distances.Length - 1, (int)(distances.Length * 0.9f))];
+            headBone = bones[head];
         }
 
         /// <summary>보간 없이 목표 시점으로 즉시 이동합니다.</summary>

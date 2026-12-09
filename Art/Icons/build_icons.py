@@ -70,6 +70,15 @@ ICONS: dict[str, tuple[str, str]] = {
         <circle cx="12" cy="9.5" r="2.5"/>
         <path d="M7.5 17.5c0-2.5 2-4.5 4.5-4.5s4.5 2 4.5 4.5"/>
     """),
+    "face_view": ("얼굴 보기", """
+        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+        <path d="M9 9h.01"/>
+        <path d="M15 9h.01"/>
+    """),
     "done": ("완료", """
         <circle cx="12" cy="12" r="10"/>
         <path d="m8 12 3 3 5-6"/>

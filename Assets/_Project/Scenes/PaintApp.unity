@@ -171,6 +171,7 @@ MonoBehaviour:
     undo: {fileID: 21300000, guid: e4feec7c3bc137241b9c9d7357915162, type: 3}
     redo: {fileID: 21300000, guid: 7893e37dc92f88f43aad7dcd07098c13, type: 3}
     viewReset: {fileID: 21300000, guid: ca1e6a50e15d35b48866b197bc9027b6, type: 3}
+    faceView: {fileID: 21300000, guid: 41abd18354d38bd4c8d45a468bf5cfc9, type: 3}
     done: {fileID: 21300000, guid: efa0aa928210e4b49b6afe684afe181c, type: 3}
     wifi: {fileID: 21300000, guid: c36bf17d91e713845969177c722a1a34, type: 3}
     wifiOff: {fileID: 21300000, guid: e304bfddecf4b5d42a5a00b135954457, type: 3}
@@ -322,12 +323,15 @@ MonoBehaviour:
   degreesPerPixel: 0.3
   minPitch: -85
   maxPitch: 85
-  minDistance: 0.6
+  minDistance: 0.25
   maxDistance: 4
   zoomPerNotch: 0.12
   initialYaw: 180
   initialPitch: 10
   initialDistance: 2.6
+  faceFill: 0.7
+  faceLift: 0.06
+  facePitch: 5
   headlight: {fileID: 588941238}
   headlightOffset: {x: 20, y: 20}
   smoothing: 18
@@ -748,6 +752,7 @@ MonoBehaviour:
   tool: 0
   color: {r: 0.898, g: 0.224, b: 0.208, a: 1}
   radius: 0.03
+  stabilize: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
