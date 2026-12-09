@@ -22,7 +22,7 @@ namespace Wonju.PaintApp
         {
             ["Head"] = new[] { CharacterPart.Head },
             ["Chest"] = new[] { CharacterPart.Torso },
-            ["Hips"] = new[] { CharacterPart.Torso },
+            ["Hips"] = new[] { CharacterPart.Torso, CharacterPart.Pelvis },
             ["Left_Hand_Socket"] = new[] { CharacterPart.LeftArm },
             ["Right_Hand_Socket"] = new[] { CharacterPart.RightArm },
         };

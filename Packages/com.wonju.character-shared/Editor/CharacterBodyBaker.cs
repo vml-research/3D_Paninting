@@ -25,7 +25,7 @@ namespace Wonju.CharacterShared.Editor
             return CharacterParts.FromBoneName(bone) switch
             {
                 CharacterPart.Head => 0f,
-                CharacterPart.Torso => chubby ? 0.80f : -0.40f,
+                CharacterPart.Torso or CharacterPart.Pelvis => chubby ? 0.80f : -0.40f,
                 CharacterPart.LeftFoot or CharacterPart.RightFoot => chubby ? 0.15f : -0.08f,
                 _ => chubby ? 0.60f : -0.35f, // 팔·다리
             };

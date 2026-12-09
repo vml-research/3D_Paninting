@@ -21,12 +21,12 @@ namespace Wonju.PaintApp
         static readonly int EraseModeId = Shader.PropertyToID("_EraseMode");
         static readonly int BaseTexId = Shader.PropertyToID("_BaseTex");
         static readonly int FillColorId = Shader.PropertyToID("_FillColor");
-        static readonly int PartIdId = Shader.PropertyToID("_PartId");
+        static readonly int PartBitsId = Shader.PropertyToID("_PartBits");
         static readonly int PartMaskId = Shader.PropertyToID("_PartMask");
         static readonly int MaskValueStepId = Shader.PropertyToID("_MaskValueStep");
         static readonly int CoverageTexId = Shader.PropertyToID("_CoverageTex");
         static readonly int MaskTexId = Shader.PropertyToID("_MaskTex");
-        static readonly int HighlightPartId = Shader.PropertyToID("_HighlightPart");
+        static readonly int HighlightBitsId = Shader.PropertyToID("_HighlightBits");
         static readonly int RadiusId = Shader.PropertyToID("_Radius");
         static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
 
@@ -137,7 +137,7 @@ namespace Wonju.PaintApp
             dirty = false;
             dilateMaterial.SetTexture(CoverageTexId, coverage);
             dilateMaterial.SetInt(RadiusId, dilatePixels);
-            dilateMaterial.SetFloat(HighlightPartId, (float)highlightPart);
+            dilateMaterial.SetFloat(HighlightBitsId, CharacterParts.FillGroupBits(highlightPart));
             Graphics.Blit(canvas, display, dilateMaterial, 0);
         }
 
@@ -156,12 +156,12 @@ namespace Wonju.PaintApp
         public void EraseSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, float radiusWorld)
             => DrawSegment(startWorld, endWorld, normalWorld, Color.white, radiusWorld, true);
 
-        /// <summary>부위 전체(이음새 여백 포함)를 한 색으로 칠합니다.</summary>
+        /// <summary>부위 전체(이음새 여백 포함)를 한 색으로 칠합니다. 하의(엉덩이·양 다리)는 함께 칠해집니다.</summary>
         public void FillPart(CharacterPart part, Color color)
         {
             if (part == CharacterPart.None || partMask == null) return;
             brushMaterial.SetVector(FillColorId, color.linear);
-            brushMaterial.SetFloat(PartIdId, (float)part);
+            brushMaterial.SetFloat(PartBitsId, CharacterParts.FillGroupBits(part));
             Graphics.Blit(partMask, canvas, brushMaterial, PartFillPass);
             dirty = true;
         }
@@ -198,7 +198,7 @@ namespace Wonju.PaintApp
             var export = RenderTexture.GetTemporary(canvas.descriptor);
             dilateMaterial.SetTexture(CoverageTexId, coverage);
             dilateMaterial.SetInt(RadiusId, dilatePixels);
-            dilateMaterial.SetFloat(HighlightPartId, 0f);
+            dilateMaterial.SetFloat(HighlightBitsId, 0f);
             Graphics.Blit(canvas, export, dilateMaterial, 0);
             dirty = true; // 강조 값을 바꿨으므로 표시용 텍스처를 다시 만듭니다.
 

@@ -103,7 +103,8 @@ Shader "Hidden/Wonju/PaintBrush"
         Pass
         {
             Name "PartFill"
-            // Graphics.Blit으로 캔버스 전체를 덮어 그리며, _PartMask의 부위 ID가 _PartId인 텍셀만 칠합니다.
+            // Graphics.Blit으로 캔버스 전체를 덮어 그리며, _PartMask의 부위 ID가 _PartBits에 든 텍셀만 칠합니다.
+            // (_PartBits = CharacterParts.FillGroupBits: 부위 ID마다 1 << ID, 하의처럼 여러 부위를 한 번에 칠함)
             // (Properties 블록이 없어 Blit이 _MainTex를 연결하지 않으므로 마스크는 이름을 정해 직접 넘깁니다.)
             // 마스크가 이미 여백까지 넓혀져 있으므로 이음새 여백도 함께 칠해집니다.
 
@@ -113,7 +114,7 @@ Shader "Hidden/Wonju/PaintBrush"
 
             TEXTURE2D(_PartMask);
             float4 _FillColor;      // 선형 색
-            float _PartId;
+            float _PartBits;
             float _MaskValueStep;   // CharacterParts.MaskValueStep
 
             struct BlitAttributes
@@ -139,7 +140,8 @@ Shader "Hidden/Wonju/PaintBrush"
             half4 Frag(BlitVaryings input) : SV_Target
             {
                 float mask = SAMPLE_TEXTURE2D_LOD(_PartMask, sampler_PointClamp, input.uv, 0).r * 255.0;
-                clip(0.5 - abs(round(mask / _MaskValueStep) - _PartId));
+                float id = round(mask / _MaskValueStep);
+                clip(id < 0.5 || fmod(floor(_PartBits / exp2(id)), 2.0) < 0.5 ? -1.0 : 1.0);
                 return half4(_FillColor.rgb, 1.0h);
             }
             ENDHLSL

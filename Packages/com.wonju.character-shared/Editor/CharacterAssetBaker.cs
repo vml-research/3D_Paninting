@@ -36,7 +36,7 @@ namespace Wonju.CharacterShared.Editor
             var weights = mesh.boneWeights;
             var bones = smr.bones;
 
-            const int partCount = (int)CharacterPart.RightFoot + 1;
+            const int partCount = (int)CharacterParts.MaxPart + 1;
             var bonePart = bones.Select(b => (int)CharacterParts.FromBoneName(b.name)).ToArray();
             var vertexPartWeights = new float[weights.Length * partCount];
             for (int v = 0; v < weights.Length; v++)
