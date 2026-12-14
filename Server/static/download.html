@@ -55,6 +55,25 @@
       <li>방화벽 창이 뜨면 <b>허용</b>. 왼쪽 위 학생 번호, 오른쪽 위 초록색 '연결됨'이 보이면 준비 완료입니다.</li>
     </ol>
   </section>
+
+  <!-- 지시서 022: VR이 어지러운 학생이 자기 자리 PC에서 같은 월드에 들어온다 -->
+  <h1 style="margin-top:40px">게임(PC) 받기</h1>
+  <p class="lead">VR이 어지러운 친구는 이 PC에서 같은 월드에 들어갈 수 있어요. 이 PC 번호를 누르면 내 캐릭터로 들어가는 게임(zip)을 받습니다.</p>
+  <section>
+    <div id="gameInfo" class="quiet">빌드 확인 중…</div>
+  </section>
+  <section id="gamePick">
+    <label>이 PC 번호</label>
+    <div class="ids" id="gameIds"></div>
+  </section>
+  <section>
+    <label>받은 뒤</label>
+    <ol>
+      <li>zip을 오른쪽 클릭 → <b>압축 풀기</b>.</li>
+      <li><b>PaintWorldGame\게임_시작.bat</b>을 실행합니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>, 방화벽 창이 뜨면 <b>허용</b>.</li>
+      <li>내 캐릭터가 골라진 채로 시작 화면이 열리면 <b>시작</b>. 화면을 누르면 마우스로 둘러보고, <b>Esc</b>로 메뉴(조작법·광장으로·종료)를 엽니다.</li>
+    </ol>
+  </section>
 </main>
 <script>
   const ids = document.getElementById("ids");
@@ -72,6 +91,26 @@
 
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
     document.getElementById("localhost").classList.remove("hidden");
+
+  const gameIds = document.getElementById("gameIds");
+  for (let n = 1; n <= 20; n++) {
+    const a = document.createElement("a");
+    a.href = `/download/GameClient_${n}.zip`;
+    a.textContent = n;
+    gameIds.appendChild(a);
+  }
+  fetch("/api/gameclient").then(r => r.json()).then(info => {
+    const el = document.getElementById("gameInfo");
+    if (!info.available) {
+      el.textContent = "서버에 게임 빌드가 없습니다. 운영 PC에서 PaintWorld의 Tools/Build/Build Windows Client를 먼저 실행하세요.";
+      el.className = "bad";
+      document.getElementById("gamePick").classList.add("hidden");
+      return;
+    }
+    el.textContent = `약 ${info.sizeMB} MB · 빌드 ${new Date(info.builtAt).toLocaleString("ko-KR")}`;
+  }).catch(() => {
+    document.getElementById("gameInfo").textContent = "게임 정보를 읽지 못했습니다.";
+  });
 
   fetch("/api/paintapp").then(r => r.json()).then(info => {
     const el = document.getElementById("info");

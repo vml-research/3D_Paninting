@@ -47,9 +47,13 @@
 | GET | `/api/logs` | 로그 파일 목록: `devices`의 `device`, `size`, `updatedAt`(UTC) |
 | POST | `/api/photos` | Quest 손 카메라 사진 multipart: `file`(JPEG, 4MB 이하), `device`(로그와 같은 형식), `characterId`(없으면 −1). `data/photos/{07번\|번호없음}_{YYYYMMDD-HHMMSS}_{device}.jpg` 저장 |
 | GET | `/api/photos` | 사진 파일 이름 목록 `photos` (최신 먼저) |
-| GET | `/download` | 학생 PC용 색칠 앱 받기 페이지 (PC 번호 버튼) |
+| GET | `/photos/{n}` · `/photos/{n}.zip` · `/photos/file/{이름}` | 번호 n(1~99) 사진 페이지(휴대폰용, 최신 먼저, 없으면 "아직 사진이 없어요") / 모두 받기 zip / 사진 한 장(저장 이름 규칙에 맞는 것만, 아니면 404) |
+| GET | `/photos/cards?from=1&to=20` | A4 인쇄용 카드(한 장에 4장): ① Wi-Fi QR(`EVENT_WIFI_SSID`·`EVENT_WIFI_PASSWORD`, 없으면 "설정 안 됨") ② 사진 페이지 QR. 127.0.0.1로 열면 주소는 `EVENT_PUBLIC_HOST`(예 `192.168.50.100:8081`) → 없으면 LAN IP. QR은 `segno`(없으면 이 페이지만 503 → `uv sync`) |
+| GET | `/download` | 학생 PC용 색칠 앱·게임(PC) 받기 페이지 (PC 번호 버튼) |
 | GET | `/api/paintapp` | 색칠 앱 빌드 정보: `available`, `sizeMB`, `builtAt` |
 | GET | `/download/PaintApp_{n}.zip` | PC 번호 n(1~99)용 색칠 앱. `config.json`의 `studentId`=n, `serverUrl`=요청한 주소. 빌드가 없으면 404 |
+| GET | `/api/gameclient` | 게임(VR 앱 데스크톱 클라이언트) 빌드 정보 (`available`, `sizeMB`, `builtAt`) |
+| GET | `/download/GameClient_{n}.zip` | 지시서 022: PC 번호 n용 게임. 빌드 폴더 기본 `../../PaintWorld/Builds/WindowsClient`(`--gameclient-dir`), zip 안 `PaintWorldGame/게임_시작.bat` = `-client -serverIp {요청한 호스트} -httpPort {포트} -characterId n` 창 모드 1600×900. 빌드 폴더의 `.bat`·`.log`·`*_DoNotShip`은 빼고, 캐시 `data/dist_game/`. 빌드가 없으면 404 |
 
 이전 API(`POST /api/texture`, `GET /textures/{id}.png`, `GET /api/players`)는 색칠 앱이 `/api/character`로 옮겼으므로 지울 예정입니다 (`load_test.py`를 새 API로 바꾼 뒤).
 

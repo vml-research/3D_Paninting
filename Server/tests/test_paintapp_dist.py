@@ -74,3 +74,41 @@ def test_server_bundle_download(tmp_path):
     (share / "PaintWorldServer.zip").write_bytes(b"PK")
     response = client.get("/download/PaintWorldServer.zip")
     assert response.status_code == 200 and response.content == b"PK"
+
+
+# ───────────── 게임 클라이언트 (지시서 022) ─────────────
+
+@pytest.fixture
+def game_build(tmp_path):
+    folder = tmp_path / "WindowsClient"
+    (folder / "JobExperienceClient_Data" / "StreamingAssets").mkdir(parents=True)
+    (folder / "JobExperienceClient.exe").write_bytes(b"exe")
+    (folder / "JobExperienceClient_Data" / "StreamingAssets" / "config.json").write_text("{}", encoding="utf-8")
+    (folder / "PaintWorld_BurstDebugInformation_DoNotShip").mkdir()
+    (folder / "PaintWorld_BurstDebugInformation_DoNotShip" / "x.pdb").write_bytes(b"pdb")
+    (folder / "클라이언트_이PC서버.bat").write_text("old", encoding="utf-8")
+    (folder / "client.log").write_text("log", encoding="utf-8")
+    return folder
+
+
+def test_game_zip_has_launcher(tmp_path, game_build):
+    client = TestClient(create_app(tmp_path / "data", gameclient_dir=game_build), base_url="http://10.50.119.78:8081")
+    assert client.get("/api/gameclient").json()["available"] is True
+    response = client.get("/download/GameClient_7.zip")
+    assert response.status_code == 200
+    assert 'filename="GameClient_07.zip"' in response.headers["content-disposition"]
+    path = tmp_path / "game.zip"
+    path.write_bytes(response.content)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        bat = z.read("PaintWorldGame/게임_시작.bat").decode()
+    assert "PaintWorldGame/JobExperienceClient.exe" in names
+    assert not any(n.endswith((".log", "_이PC서버.bat")) or "DoNotShip" in n for n in names)
+    assert "-serverIp 10.50.119.78 -httpPort 8081 -characterId 7" in bat
+    assert bat.startswith("@echo off\r\n") and bat.isascii()  # cmd 코드 페이지와 무관하게 ASCII만
+
+
+def test_game_zip_missing_build(tmp_path):
+    client = TestClient(create_app(tmp_path / "data", gameclient_dir=tmp_path / "none"))
+    assert client.get("/api/gameclient").json()["available"] is False
+    assert client.get("/download/GameClient_1.zip").status_code == 404

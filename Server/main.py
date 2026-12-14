@@ -23,9 +23,13 @@ API (규약)
     GET  /api/logs                   기기 로그 파일 목록
     POST /api/photos                 Quest 손 카메라 사진 (multipart: file JPEG 4MB 이하, device, characterId)
     GET  /api/photos                 사진 파일 목록 (최신 먼저, 파일은 data/photos)
+    GET  /photos/{n}                 번호 n의 사진 페이지 (휴대폰용) / {n}.zip 모두 받기 / file/{이름} 사진 한 장
+    GET  /photos/cards               A4 인쇄용 QR 카드 (?from=1&to=20, Wi-Fi는 EVENT_WIFI_SSID·EVENT_WIFI_PASSWORD)
     GET  /download                   학생 PC용 색칠 앱 받기 페이지
     GET  /api/paintapp               색칠 앱 빌드 정보 (available, sizeMB, builtAt)
     GET  /download/PaintApp_{n}.zip  PC 번호 n용 색칠 앱 (config.json에 serverUrl·studentId가 들어 있음)
+    GET  /api/gameclient             게임(데스크톱 클라이언트) 빌드 정보 (available, sizeMB, builtAt)
+    GET  /download/GameClient_{n}.zip  PC 번호 n용 게임 (게임_시작.bat에 서버 주소·-characterId n)
 
 이전 API (색칠 앱을 /api/character로 옮기면 제거)
     POST /api/texture, GET /textures/{studentId}.png, GET /api/players
@@ -44,13 +48,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, Path as PathParam, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Path as PathParam, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 import contract
+import photo_pages
 from logs import DeviceLogs, MAX_BODY
-from paintapp_dist import PaintAppDist
+from paintapp_dist import GameClientDist, PaintAppDist
 from photos import MAX_PHOTO, PhotoStore
 from points import PointsStore
 from scans import (MAX_LIBRARY, MAX_PHOTO_BYTES, SCAN_EXTENSIONS, Converter, LibraryFullError,
@@ -64,6 +69,8 @@ MAX_SCAN_UPLOAD_BYTES = 200 * 1024 * 1024
 DEFAULT_ITEM_IDS = Path(__file__).resolve().parents[1] / "Contract" / "item_ids.json"
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_PAINTAPP_DIR = Path(__file__).resolve().parents[1] / "Builds" / "PaintApp"
+# 두 저장소를 나란히 둔다: <폴더>/3D_Paninting/Server, <폴더>/PaintWorld/Builds/WindowsClient (지시서 022)
+DEFAULT_GAMECLIENT_DIR = Path(__file__).resolve().parents[2] / "PaintWorld" / "Builds" / "WindowsClient"
 MAX_PC_ID = 99
 MAX_POINTS_ADD = 500
 MAX_POINTS_ITEMS = 100
@@ -167,7 +174,8 @@ def _is_int(value) -> bool:
 
 
 def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path: Path = DEFAULT_ITEM_IDS,
-               paintapp_dir: Path = DEFAULT_PAINTAPP_DIR, *, worker=None, clock=time.monotonic) -> FastAPI:
+               paintapp_dir: Path = DEFAULT_PAINTAPP_DIR, *, worker=None, clock=time.monotonic,
+               gameclient_dir: Path = DEFAULT_GAMECLIENT_DIR) -> FastAPI:
     app = FastAPI(title="Paint Server")
     store = PlayerStore(data_dir)
     characters = CharacterStore(data_dir)
@@ -188,6 +196,7 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     device_logs = DeviceLogs(data_dir / "logs")
     photos = PhotoStore(data_dir / "photos")
     paintapp = PaintAppDist(paintapp_dir, data_dir / "dist")
+    gameclient = GameClientDist(gameclient_dir, data_dir / "dist_game")
 
     @app.post("/api/logs")
     async def append_logs(request: Request):
@@ -215,6 +224,34 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     @app.get("/api/photos")
     def list_photos():
         return {"photos": photos.list()}
+
+    # 사진을 휴대폰으로 받기 (지시서 021). cards를 {n}보다 먼저 둔다.
+    @app.get("/photos/cards", response_class=HTMLResponse)
+    def photo_cards(request: Request, start: Annotated[int, Query(alias="from", ge=1, le=99)] = 1,
+                    end: Annotated[int, Query(alias="to", ge=1, le=99)] = 20):
+        try:
+            import segno  # A PC에서 uv sync 전이어도 다른 API는 살아 있게 여기서만 부른다
+        except ImportError:
+            return HTMLResponse("<p>QR 모듈(segno)이 없습니다. 서버 폴더에서 uv sync 후 다시 여세요.</p>", status_code=503)
+        ids = list(range(start, max(start, end) + 1))
+        base = photo_pages.public_host(request.url.hostname or "", request.url.port)
+        make_svg = lambda text: segno.make(text, error="m").svg_inline(scale=4, omitsize=True)  # viewBox → CSS 42 mm로 늘어남
+        return photo_pages.cards_page(ids, base, os.environ.get("EVENT_WIFI_SSID", ""),
+                                      os.environ.get("EVENT_WIFI_PASSWORD", ""), make_svg)
+
+    @app.get("/photos/file/{name}")
+    def photo_file(name: str):
+        return FileResponse(photos.path_of(name), media_type="image/jpeg")
+
+    @app.get("/photos/{character_id}.zip")
+    def photo_zip(character_id: Annotated[int, PathParam(ge=1, le=99)]):
+        data = photos.zip_for(character_id)
+        return Response(data, media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="photos_{character_id:02d}.zip"'})
+
+    @app.get("/photos/{character_id}", response_class=HTMLResponse)
+    def photo_page(character_id: Annotated[int, PathParam(ge=1, le=99)]):
+        return photo_pages.photos_page(character_id, photos.list_for(character_id))
 
     @app.get("/api/health")
     def health():
@@ -451,6 +488,22 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
         log.info("색칠 앱 받기: PC %d, %s", pc_id, server_url)
         return FileResponse(path, media_type="application/zip", filename=f"PaintApp_{pc_id:02d}.zip")
 
+    # 학생 PC에서 게임하기 (지시서 022): VR이 어지러운 학생용 데스크톱 클라이언트
+    @app.get("/api/gameclient")
+    def gameclient_info():
+        return gameclient.info()
+
+    @app.get("/download/GameClient_{pc_id}.zip")
+    async def gameclient_zip(pc_id: int, request: Request):
+        if not 1 <= pc_id <= MAX_PC_ID:
+            raise HTTPException(400, f"PC 번호는 1~{MAX_PC_ID}입니다.")
+        server_url = str(request.base_url).rstrip("/")  # 학생 PC가 접속한 주소 = 게임 서버 주소
+        path = await run_in_threadpool(gameclient.zip_for, pc_id, server_url)
+        if path is None:
+            raise HTTPException(404, "게임 클라이언트 빌드가 없습니다. PaintWorld에서 Tools/Build/Build Windows Client를 먼저 실행하세요.")
+        log.info("게임 받기: PC %d, %s", pc_id, server_url)
+        return FileResponse(path, media_type="application/zip", filename=f"GameClient_{pc_id:02d}.zip")
+
     # 서버 PC 이전용 묶음 (VR 저장소 Builds/Dist에서 만든 zip을 data/share/에 둔다). 페이지에 링크하지 않는다: 학생 데이터가 들어 있음.
     @app.get("/download/PaintWorldServer.zip")
     def server_bundle():
@@ -502,6 +555,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path(__file__).parent / "data")
     parser.add_argument("--blender", default=None, help="blender.exe 경로 (기본: 환경 변수 BLENDER → 기본 설치 위치 → PATH)")
     parser.add_argument("--paintapp-dir", type=Path, default=DEFAULT_PAINTAPP_DIR, help="/download로 나눠 줄 색칠 앱 빌드 폴더")
+    parser.add_argument("--gameclient-dir", type=Path, default=DEFAULT_GAMECLIENT_DIR, help="/download로 나눠 줄 게임(데스크톱 클라이언트) 빌드 폴더")
     args = parser.parse_args()
 
     import uvicorn
@@ -509,7 +563,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     blender = args.blender or find_blender()
     log.info("Blender: %s", blender)
-    uvicorn.run(create_app(args.data_dir, blender_converter(blender), paintapp_dir=args.paintapp_dir), host=args.host, port=args.port)
+    uvicorn.run(create_app(args.data_dir, blender_converter(blender), paintapp_dir=args.paintapp_dir,
+                           gameclient_dir=args.gameclient_dir), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
