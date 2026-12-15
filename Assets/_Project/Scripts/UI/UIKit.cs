@@ -17,7 +17,8 @@ namespace Wonju.PaintApp.UI
         public static readonly Color Dim = new(0.08f, 0.1f, 0.14f, 0.5f);
         public static readonly Color TooltipBg = new(0.12f, 0.14f, 0.19f, 0.95f);
 
-        public const float DisabledAlpha = 0.4f;
+        // 비활성 글자 대비 3:1 이상 (흰 바탕 위 Ink 기준 약 3.6:1, Xbox AG 102). 0.4는 약 2.5:1이라 거의 안 보였다.
+        public const float DisabledAlpha = 0.55f;
 
         public static Color Hex(int rgb) =>
             new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);

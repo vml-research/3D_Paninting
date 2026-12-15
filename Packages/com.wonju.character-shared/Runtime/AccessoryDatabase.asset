@@ -33,7 +33,7 @@ MonoBehaviour:
   - itemId: glasses_01
     displayName: "\uC548\uACBD"
     category: head
-    price: 20
+    price: 10
     prefab: {fileID: 5386717083753020486, guid: f3b14bd13571d9e4e8aec889335c7deb, type: 3}
     icon: {fileID: 21300000, guid: 06a475c8c4f62fb479bca73b4583abfc, type: 3}
     allowedBones:
@@ -44,7 +44,7 @@ MonoBehaviour:
   - itemId: backpack_01
     displayName: "\uAC00\uBC29"
     category: body
-    price: 15
+    price: 20
     prefab: {fileID: 206526544545545775, guid: 72052801c9e126844958e1e5f78a478a, type: 3}
     icon: {fileID: 21300000, guid: 3e25a12255c140f4dbb474b11caf02c1, type: 3}
     allowedBones:
@@ -56,7 +56,7 @@ MonoBehaviour:
   - itemId: crown_01
     displayName: "\uC655\uAD00"
     category: head
-    price: 30
+    price: 40
     prefab: {fileID: 3268249416588808231, guid: f4d73fc1de3ee674ba8e15691b803eac, type: 3}
     icon: {fileID: 21300000, guid: 71e6ab070eec0ed4092acffc13fdb494, type: 3}
     allowedBones:
@@ -67,7 +67,7 @@ MonoBehaviour:
   - itemId: wand_01
     displayName: "\uC694\uC220\uBD09"
     category: hand
-    price: 10
+    price: 30
     prefab: {fileID: 3848518121647251630, guid: e98597e15e43bad47b4344f9ee49aa2a, type: 3}
     icon: {fileID: 21300000, guid: ccb2b367c0c0aef43a612dd7d29cb62f, type: 3}
     allowedBones:
@@ -101,7 +101,7 @@ MonoBehaviour:
   - itemId: bunny_ears_01
     displayName: "\uD1A0\uB07C \uADC0"
     category: head
-    price: 25
+    price: 20
     prefab: {fileID: 5040758192859977351, guid: 64cc36fc1a36914489b38d79184640c7, type: 3}
     icon: {fileID: 21300000, guid: fc81a0b8dc120a147a71476a73a0273f, type: 3}
     allowedBones:
@@ -156,7 +156,7 @@ MonoBehaviour:
   - itemId: devil_horns_01
     displayName: "\uC545\uB9C8 \uBFD4"
     category: head
-    price: 25
+    price: 30
     prefab: {fileID: 2978708726793722725, guid: 80f8edd954873c342b5a7bd5929002fb, type: 3}
     icon: {fileID: 21300000, guid: 978b93d6a0379dd479e4a5c123d9e137, type: 3}
     allowedBones:
@@ -167,7 +167,7 @@ MonoBehaviour:
   - itemId: cat_tail_01
     displayName: "\uACE0\uC591\uC774 \uAF2C\uB9AC"
     category: tail
-    price: 15
+    price: 20
     prefab: {fileID: 8344638476794322762, guid: 1b8cefc76c1d95a428df9d848543242a, type: 3}
     icon: {fileID: 21300000, guid: e99e9fc3e3bc7f34b954dccbf6eea93e, type: 3}
     allowedBones:
@@ -178,7 +178,7 @@ MonoBehaviour:
   - itemId: devil_tail_01
     displayName: "\uC545\uB9C8 \uAF2C\uB9AC"
     category: tail
-    price: 15
+    price: 30
     prefab: {fileID: 3691195039656110504, guid: 94037f8cb958c6040a3e8b304792ff0d, type: 3}
     icon: {fileID: 21300000, guid: 7fcc2a37a3d214c4b846d086d0e86863, type: 3}
     allowedBones:
@@ -299,4 +299,51 @@ MonoBehaviour:
     - Chest
     defaultPosition: {x: -0, y: 0.0895, z: -0.0929}
     defaultRotation: {x: 3.6522, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: staff_01
+    displayName: "\uB9C8\uBC95 \uC9C0\uD321\uC774"
+    category: hand
+    price: 40
+    prefab: {fileID: 1089264458380561925, guid: c3e3f66c0c08a254bba09226eb492a85, type: 3}
+    icon: {fileID: 21300000, guid: 2dd7bd77dee80b046a8f1d8a5c8ee690, type: 3}
+    allowedBones:
+    - Right_Hand_Socket
+    - Left_Hand_Socket
+    defaultPosition: {x: -0, y: 0, z: -0}
+    defaultRotation: {x: 90, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: sword_01
+    displayName: "\uAC80"
+    category: hand
+    price: 40
+    prefab: {fileID: 1816374501787189354, guid: d61bad0d424179946a805b11952faf35, type: 3}
+    icon: {fileID: 21300000, guid: 48bdf164d99ef0743bbb0a927c755646, type: 3}
+    allowedBones:
+    - Right_Hand_Socket
+    - Left_Hand_Socket
+    defaultPosition: {x: -0, y: 0, z: -0}
+    defaultRotation: {x: 90, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: water_gun_01
+    displayName: "\uBB3C\uCD1D"
+    category: hand
+    price: 30
+    prefab: {fileID: 6941006462067570555, guid: 4cdc0f032cd50404999dd75da85d0496, type: 3}
+    icon: {fileID: 21300000, guid: f7fa985aba6abd54d9011ce8b843848c, type: 3}
+    allowedBones:
+    - Right_Hand_Socket
+    - Left_Hand_Socket
+    defaultPosition: {x: -0, y: 0, z: -0}
+    defaultRotation: {x: 90, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: wings_01
+    displayName: "\uB0A0\uAC1C"
+    category: wings
+    price: 50
+    prefab: {fileID: 3380469528543028496, guid: e296b998fba12e94fbb98702d829fd87, type: 3}
+    icon: {fileID: 21300000, guid: 12fdef82f6d10404e908a1cb3df2533a, type: 3}
+    allowedBones:
+    - Chest
+    defaultPosition: {x: -0, y: 0.1, z: -0.12}
+    defaultRotation: {x: 0, y: 0, z: 0}
     defaultScale: 1

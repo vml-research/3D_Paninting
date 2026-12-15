@@ -1,6 +1,6 @@
 # 캐릭터 데이터 규약 (페인팅 툴 ↔ Quest 앱)
 
-색칠 앱(이 저장소)과 Quest VR 앱(저장소 `JobExperienceWorld`)이 함께 지키는 규약의 정본입니다. 바뀌면 이 파일과 `samples/`, 양쪽 검증 코드(C# 공유 패키지, `Server/contract.py`)를 함께 고치고, VR 앱과 색칠 앱 모두에서 확인합니다.
+색칠 앱(이 저장소)과 Quest VR 앱(저장소 `PaintWorld`)이 함께 지키는 규약의 정본입니다. 바뀌면 이 파일과 `samples/`, 양쪽 검증 코드(C# 공유 패키지, `Server/contract.py`)를 함께 고치고, VR 앱과 색칠 앱 모두에서 확인합니다.
 
 - C# 기준 구현: `Packages/com.wonju.character-shared/Runtime/Contract/` (`CharacterData`, `CharacterContract`)
 - Python 기준 구현: `Server/contract.py`
@@ -58,6 +58,17 @@
 
 사진 생성은 `POST /api/scans/photo`에 이름과 JPG/PNG 사진 1장(20MB 이하)을 보내 접수한다. 작업기가 시드 3개로 만든 결과를 각각 같은 변환·검사에 통과시킨 후, `/api/scans/jobs/{jobId}/choose`에 후보 `index`를 보내야 등록된다. 선택 전 후보는 학생 목록에 없다. 후보 선택은 30분 안에 해야 하며 버리기 또는 만료 시 예약 자리와 파일을 비운다. 사진 후보는 눈으로 고르는 데 필요하므로 썸네일 생성 실패도 해당 후보의 실패로 처리한다. TRELLIS의 사진 정면은 glTF +Z이며 변환 단계에서 추가 회전하지 않는다. 캐릭터 JSON·스캔 ID·`ScanStore` 형식은 그대로다 (사진 생성 항목에는 재현용 `seed`만 추가).
 
+### 코인 (장식 예산, 지시서 026)
+
+장식마다 코인 가격이 있고, 붙인 장식 값의 합은 그 학생의 코인(예산)을 넘을 수 없다. 떼면 그만큼 돌아온다 (구매·보유 개념 없음).
+
+- 예산 = `basePoints`(100) + 그 PC 번호가 VR 경기장에서 번 코인 (`GET /api/points/{id}`의 `total`). 가격 합 = 기본 장식은 아래 표의 가격, 스캔 장식은 모두 `scanPrice`(50).
+- 가격·`scanPrice`·`basePoints`의 정본은 공유 패키지(에디터 `AccessoryPrices`, `AccessoryDatabase.ScanPrice`, `CharacterContract.BasePoints`)이고, `item_ids.json`의 `items[].price`·`scanPrice`·`basePoints`가 서버용 사본이다. 필드가 없으면 0으로 읽는다 (옛 파일 호환).
+- 캐릭터 JSON은 바뀌지 않는다 (가격은 `itemId`로 찾는다).
+- 화면에 보이는 이름은 두 앱 모두 **코인**이다. API와 필드 이름(`/api/points`, `basePoints`, `earned`, `total`)은 예전 그대로 둔다.
+- 색칠 앱은 예산을 넘는 장식을 붙이지 못하게 막는다. 서버는 위 1~3단계 뒤 남은 장식을 앞에서부터 더해, 예산을 처음 넘는 장식부터 끝까지 버리고 `warnings`에 `OverBudget`(서버 전용 코드)을 넣는다.
+- **VR 앱은 예산을 검사하지 않는다** (`CharacterContract.Sanitize`는 그대로).
+
 ## 결정 사항
 
 | 질문 | 결정 |
@@ -75,35 +86,39 @@
 ## 기본 장식 ID
 
 `Packages/com.wonju.character-shared/Runtime/AccessoryDatabase.asset`이 정본이고, 서버 검사용 사본은 `item_ids.json`입니다 (Unity 메뉴 Tools > Character > Export Accessory IDs).
-모든 장식은 Blender에서 만들어 가져온 모델입니다 (README의 "장식 만들기"). `hat_01`~`wand_01`은 처음에 기본 도형 임시 모델이었고, 실제 모델로 바꿀 때 `itemId`와 원점·축을 그대로 두어 예전에 저장한 `pos`·`rot`가 같은 자리를 가리킵니다.
+모든 장식은 Blender에서 만들어 가져온 모델입니다 (README의 "장식 만들기"). 처음에 기본 도형이나 다른 에셋으로 만든 임시 모델이었던 장식은 실제 모델로 바꿀 때 `itemId`를 그대로 둡니다. `hat_01`~`wand_01`과 `wings_01`·`water_gun_01`·`sword_01`·`staff_01`은 원점·축도 그대로 두어 예전에 저장한 `pos`·`rot`가 같은 자리를 가리킵니다.
 
-| itemId | 이름 | 붙일 수 있는 본 (첫 번째가 처음 붙는 본) |
-| --- | --- | --- |
-| `hat_01` | 모자 | `Head` |
-| `glasses_01` | 안경 | `Head` |
-| `backpack_01` | 가방 | `Chest`, `Hips` |
-| `crown_01` | 왕관 | `Head` |
-| `wand_01` | 요술봉 | `Right_Hand_Socket`, `Left_Hand_Socket` |
-| `cat_ears_01` | 고양이 귀 | `Head` |
-| `dog_ears_01` | 강아지 귀 | `Head` |
-| `bunny_ears_01` | 토끼 귀 | `Head` |
-| `bear_ears_01` | 곰 귀 | `Head` |
-| `santa_hat_01` | 산타 모자 | `Head` |
-| `reindeer_antlers_01` | 루돌프 | `Head` |
-| `halo_01` | 천사 고리 | `Head` |
-| `devil_horns_01` | 악마 뿔 | `Head` |
-| `cat_tail_01` | 고양이 꼬리 | `Hips` |
-| `devil_tail_01` | 악마 꼬리 | `Hips` |
-| `dog_tail_01` | 강아지 꼬리 | `Hips` |
-| `fox_tail_01` | 여우 꼬리 | `Hips` |
-| `scarf_01` | 목도리 | `Chest` |
-| `candy_cane_01` | 사탕 지팡이 | `Right_Hand_Socket`, `Left_Hand_Socket` |
-| `balloon_01` | 풍선 | `Right_Hand_Socket`, `Left_Hand_Socket` |
-| `flower_01` | 꽃 | `Right_Hand_Socket`, `Left_Hand_Socket` |
-| `ice_cream_01` | 아이스크림 | `Right_Hand_Socket`, `Left_Hand_Socket` |
-| `angel_wings_01` | 천사 날개 | `Chest` |
-| `devil_wings_01` | 악마 날개 | `Chest` |
-| `butterfly_wings_01` | 나비 날개 | `Chest` |
+| itemId | 이름 | 붙일 수 있는 본 (첫 번째가 처음 붙는 본) | 코인 |
+| --- | --- | --- | --- |
+| `hat_01` | 모자 | `Head` | 20 |
+| `glasses_01` | 안경 | `Head` | 10 |
+| `backpack_01` | 가방 | `Chest`, `Hips` | 20 |
+| `crown_01` | 왕관 | `Head` | 40 |
+| `wand_01` | 요술봉 | `Right_Hand_Socket`, `Left_Hand_Socket` | 30 |
+| `cat_ears_01` | 고양이 귀 | `Head` | 20 |
+| `dog_ears_01` | 강아지 귀 | `Head` | 20 |
+| `bunny_ears_01` | 토끼 귀 | `Head` | 20 |
+| `bear_ears_01` | 곰 귀 | `Head` | 20 |
+| `santa_hat_01` | 산타 모자 | `Head` | 25 |
+| `reindeer_antlers_01` | 루돌프 | `Head` | 25 |
+| `halo_01` | 천사 고리 | `Head` | 30 |
+| `devil_horns_01` | 악마 뿔 | `Head` | 30 |
+| `cat_tail_01` | 고양이 꼬리 | `Hips` | 20 |
+| `devil_tail_01` | 악마 꼬리 | `Hips` | 30 |
+| `dog_tail_01` | 강아지 꼬리 | `Hips` | 15 |
+| `fox_tail_01` | 여우 꼬리 | `Hips` | 15 |
+| `scarf_01` | 목도리 | `Chest` | 15 |
+| `candy_cane_01` | 사탕 지팡이 | `Right_Hand_Socket`, `Left_Hand_Socket` | 10 |
+| `balloon_01` | 풍선 | `Right_Hand_Socket`, `Left_Hand_Socket` | 10 |
+| `flower_01` | 꽃 | `Right_Hand_Socket`, `Left_Hand_Socket` | 10 |
+| `ice_cream_01` | 아이스크림 | `Right_Hand_Socket`, `Left_Hand_Socket` | 10 |
+| `water_gun_01` | 물총 | `Right_Hand_Socket`, `Left_Hand_Socket` | 30 |
+| `sword_01` | 검 | `Right_Hand_Socket`, `Left_Hand_Socket` | 40 |
+| `staff_01` | 마법 지팡이 | `Right_Hand_Socket`, `Left_Hand_Socket` | 40 |
+| `wings_01` | 날개 | `Chest` | 50 |
+| `angel_wings_01` | 천사 날개 | `Chest` | 50 |
+| `devil_wings_01` | 악마 날개 | `Chest` | 50 |
+| `butterfly_wings_01` | 나비 날개 | `Chest` | 50 |
 
 프리팹 규칙: 루트 원점이 본에 붙는 지점, 렌더러 1개(재질별 서브메쉬), 콜라이더 없음, 셰이더 `Wonju/CharacterPaint`, 재질은 팔레트(`Accessories/Materials/Accessory_*.mat`)만.
 

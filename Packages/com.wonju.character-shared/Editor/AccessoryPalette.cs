@@ -27,6 +27,9 @@ namespace Wonju.CharacterShared.Editor
             ["Brown"] = new(0.55f, 0.36f, 0.22f),
             ["Orange"] = new(0.95f, 0.52f, 0.18f),
             ["Green"] = new(0.36f, 0.68f, 0.36f),
+            ["White"] = new(0.97f, 0.97f, 0.97f),
+            ["Cyan"] = new(0.25f, 0.8f, 0.95f),
+            ["Silver"] = new(0.78f, 0.8f, 0.85f),
         };
 
         public static string PathOf(string name) => $"{MaterialsDir}/Accessory_{name}.mat";

@@ -963,6 +963,90 @@
       ]
     },
     {
+      "itemId": "staff_01",
+      "displayName": "마법 지팡이",
+      "category": "hand",
+      "bones": [
+        "Right_Hand_Socket",
+        "Left_Hand_Socket"
+      ],
+      "position": [
+        0.40296,
+        0.56601,
+        -0.00765
+      ],
+      "rotation": [
+        -0.0,
+        -0.707107,
+        -0.0,
+        0.707107
+      ],
+      "materials": [
+        "Brown",
+        "Gold",
+        "Cyan"
+      ],
+      "triangles": 868,
+      "boundsMin": [
+        -0.03,
+        -0.10042,
+        -0.04886
+      ],
+      "boundsMax": [
+        0.03,
+        0.347,
+        0.054
+      ],
+      "support": [
+        0.37153,
+        0.36818,
+        0.11727,
+        0.37153
+      ]
+    },
+    {
+      "itemId": "sword_01",
+      "displayName": "검",
+      "category": "hand",
+      "bones": [
+        "Right_Hand_Socket",
+        "Left_Hand_Socket"
+      ],
+      "position": [
+        0.40296,
+        0.56601,
+        -0.00765
+      ],
+      "rotation": [
+        -0.0,
+        -0.707107,
+        -0.0,
+        0.707107
+      ],
+      "materials": [
+        "Brown",
+        "Gold",
+        "Silver"
+      ],
+      "triangles": 428,
+      "boundsMin": [
+        -0.018,
+        -0.08,
+        -0.065
+      ],
+      "boundsMax": [
+        0.018,
+        0.345,
+        0.065
+      ],
+      "support": [
+        0.34717,
+        0.34716,
+        0.09251,
+        0.34716
+      ]
+    },
+    {
       "itemId": "wand_01",
       "displayName": "요술봉",
       "category": "hand",
@@ -1001,6 +1085,87 @@
         0.268,
         0.06397,
         0.268
+      ]
+    },
+    {
+      "itemId": "water_gun_01",
+      "displayName": "물총",
+      "category": "hand",
+      "bones": [
+        "Right_Hand_Socket",
+        "Left_Hand_Socket"
+      ],
+      "position": [
+        0.40296,
+        0.56601,
+        -0.00765
+      ],
+      "rotation": [
+        -0.0,
+        -0.707107,
+        -0.0,
+        0.707107
+      ],
+      "materials": [
+        "Cyan",
+        "Orange",
+        "Yellow"
+      ],
+      "triangles": 660,
+      "boundsMin": [
+        -0.0474,
+        -0.05,
+        -0.0289
+      ],
+      "boundsMax": [
+        0.16,
+        0.172,
+        0.0289
+      ],
+      "support": [
+        0.24985,
+        0.24985,
+        0.10485,
+        0.19897
+      ]
+    },
+    {
+      "itemId": "wings_01",
+      "displayName": "날개",
+      "category": "wings",
+      "bones": [
+        "Chest"
+      ],
+      "position": [
+        0.0,
+        0.55872,
+        -0.12417
+      ],
+      "rotation": [
+        -0.031866,
+        0.0,
+        0.0,
+        0.999492
+      ],
+      "materials": [
+        "White"
+      ],
+      "triangles": 1888,
+      "boundsMin": [
+        -0.23567,
+        -0.07584,
+        -0.03411
+      ],
+      "boundsMax": [
+        0.23567,
+        0.15972,
+        0.05655
+      ],
+      "support": [
+        0.3601,
+        0.38368,
+        0.24755,
+        0.3601
       ]
     }
   ]

@@ -554,7 +554,6 @@ MonoBehaviour:
   canvas: {fileID: 1242474666}
   scanDefaultLength: 0.15
   scanChestPosition: {x: 0, y: 0.06, z: 0.13}
-  startingCoins: 100
   body: {fileID: 820058545}
 --- !u!4 &820058544
 Transform:

@@ -54,11 +54,12 @@ namespace Wonju.PaintApp.UI
             return dialog;
         }
 
-        public void Open()
+        /// <param name="warning">있으면 안내 대신 경고로 보여 줍니다 (예: 코인을 넘은 장식).</param>
+        public void Open(string warning = null)
         {
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
-            ShowConfirm();
+            ShowConfirm(warning);
         }
 
         public void Close()
@@ -71,11 +72,11 @@ namespace Wonju.PaintApp.UI
         /// <summary>회차 초기화 때 다음 학생을 위해 별명을 비웁니다. 다시 보내기에는 그대로 둡니다.</summary>
         public void ClearNickName() => nickName.text = "";
 
-        public void ShowConfirm()
+        public void ShowConfirm(string warning = null)
         {
             title.text = "이대로 보낼까요?";
-            message.text = "보낸 뒤에도 계속 칠하고 다시 보낼 수 있어요.";
-            message.color = UIStyle.Quiet;
+            message.text = warning ?? "보낸 뒤에도 계속 칠하고 다시 보낼 수 있어요.";
+            message.color = warning != null ? UIStyle.Bad : UIStyle.Quiet;
             submitButton.SetLabel("보내기");
             SetButtons(true);
         }

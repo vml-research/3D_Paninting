@@ -18,7 +18,7 @@ namespace Wonju.CharacterShared
             public string displayName;
             [Tooltip("꾸미기 목록의 분류: head, body, tail, wings, hand")]
             public string category;
-            [Tooltip("코인 가격. 분류별로 날개 > 머리 > 몸·꼬리·손 (AccessoryImportTests가 검사). 캐릭터 JSON에는 들어가지 않습니다.")]
+            [Tooltip("코인 가격. 정본은 에디터의 AccessoryPrices이고 서버는 item_ids.json 사본으로 검사합니다. 캐릭터 JSON에는 들어가지 않습니다.")]
             [Min(0)] public int price;
             public GameObject prefab;
             public Sprite icon;
@@ -42,6 +42,9 @@ namespace Wonju.CharacterShared
             };
         }
 
+        /// <summary>스캔 장식은 모두 같은 가격입니다.</summary>
+        public const int ScanPrice = 50;
+
         [Tooltip("장식을 붙일 수 있는 본 전체 (규약의 bone 검사에 씁니다)")]
         [SerializeField] string[] attachableBones = { "Head", "Chest", "Hips", "Left_Hand_Socket", "Right_Hand_Socket" };
         [SerializeField] List<Definition> items = new();
@@ -52,6 +55,7 @@ namespace Wonju.CharacterShared
         public Definition Find(string itemId) => items.Find(d => d.itemId == itemId);
         public bool IsKnownItem(string itemId) => Find(itemId) != null;
         public bool IsAttachableBone(string bone) => Array.IndexOf(attachableBones, bone) >= 0;
+        public int PriceOf(AccessoryEntry entry) => entry.IsScan ? ScanPrice : Find(entry.itemId)?.price ?? 0;
 
         /// <summary>규약 검사. 기본 장식은 이 목록으로, 본은 attachableBones로 판정합니다.</summary>
         public CharacterData Sanitize(CharacterData data, List<CharacterContract.Issue> issues) =>

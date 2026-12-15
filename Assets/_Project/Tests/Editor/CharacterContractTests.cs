@@ -153,5 +153,26 @@ namespace Wonju.Tests
         }
 
         static Vector3 V(float[] v) => new(v[0], v[1], v[2]);
+
+        [Test]
+        public void TotalPriceSumsBuiltinAndScan()
+        {
+            var entries = new[]
+            {
+                new AccessoryEntry { itemId = "hat_01", source = AccessoryEntry.SourceBuiltin },
+                new AccessoryEntry { itemId = "scan_ab12", source = AccessoryEntry.SourceScan },
+            };
+            Func<AccessoryEntry, int> priceOf = e => e.IsScan ? 50 : 20;
+            Assert.AreEqual(70, CharacterContract.TotalPrice(entries, priceOf));
+            Assert.AreEqual(0, CharacterContract.TotalPrice(Array.Empty<AccessoryEntry>(), priceOf));
+        }
+
+        [Test]
+        public void FitsBudgetEdges()
+        {
+            Assert.IsTrue(CharacterContract.FitsBudget(90, 10, 100), "예산과 같으면 붙일 수 있습니다");
+            Assert.IsFalse(CharacterContract.FitsBudget(90, 11, 100));
+            Assert.IsFalse(CharacterContract.FitsBudget(120, 0, 100), "이미 넘었으면 새로 붙일 수 없습니다");
+        }
     }
 }

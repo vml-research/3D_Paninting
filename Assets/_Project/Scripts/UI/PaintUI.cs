@@ -87,7 +87,8 @@ namespace Wonju.PaintApp.UI
         readonly List<IconButton> _drawerButtons = new();
         // 기본 장식 줄: 가격·착용 상태를 RefreshDecorations에서 갱신
         readonly List<(AccessoryDatabase.Definition definition, IconButton button, Text price, Image coin)> _builtinRows = new();
-        readonly List<(string itemId, IconButton button)> _scanRows = new();
+        readonly List<(string itemId, IconButton button, Text price, Image coin)> _scanRows = new();
+        Text _leftClickHint;
         Text _coinText;
         RectTransform _dragHint, _dragHintTail, _canvasRect;
         readonly List<(float build, IconButton button)> _bodyButtons = new();
@@ -673,7 +674,7 @@ namespace Wonju.PaintApp.UI
                         var rect = UIFactory.Rect(scan.ItemId, _drawerContent, new Vector2(0f, 1f), new Vector2(0f, 1f),
                             new Vector2(8f + index % 3 * 96f, -index / 3 * 124f), new Vector2(88f, 116f));
                         var background = ui.RoundedImage(rect, UIStyle.Hover, 12f);
-                        var thumbRect = UIFactory.Rect("Thumbnail", rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(80f, 80f));
+                        var thumbRect = UIFactory.Rect("Thumbnail", rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(64f, 64f));
                         if (scan.Thumb != null)
                         {
                             var image = thumbRect.gameObject.AddComponent<RawImage>();
@@ -684,14 +685,32 @@ namespace Wonju.PaintApp.UI
                         {
                             ui.Label(thumbRect, string.IsNullOrEmpty(scan.Name) ? "?" : scan.Name.Substring(0, 1), 32, true, UIStyle.Ink);
                         }
-                        var label = ui.Label(UIFactory.Rect("Name", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(80f, 24f)), scan.Name, 16, false, UIStyle.Ink);
+                        var label = ui.Label(UIFactory.Rect("Name", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(80f, 22f)), scan.Name, 16, false, UIStyle.Ink);
                         label.horizontalOverflow = HorizontalWrapMode.Wrap;
                         label.verticalOverflow = VerticalWrapMode.Truncate;
+                        // 스캔 장식은 모두 같은 가격 (AccessoryDatabase.ScanPrice)
+                        var coin = UIFactory.IconImage(UIFactory.Rect("Coin", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-15f, 5f), new Vector2(18f, 18f)), icons.coin, Color.white);
+                        coin.raycastTarget = false;
+                        var price = ui.Label(UIFactory.Rect("Price", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(20f, 3f), new Vector2(48f, 22f)),
+                            AccessoryDatabase.ScanPrice.ToString(), 17, true, UIStyle.Ink, TextAnchor.MiddleLeft);
+                        price.raycastTarget = false;
                         var button = rect.gameObject.AddComponent<IconButton>();
-                        button.Init(background, null, label, scan.Name);
-                        button.Clicked += () => { if (_decorate != null) _decorate.ToggleScan(scan.ItemId, scan.File, scan.Name, scan.Template); };
+                        button.Init(background, null, label, $"{scan.Name} · 코인 {AccessoryDatabase.ScanPrice}개");
+                        button.Clicked += () =>
+                        {
+                            if (_decorate == null || _rig == null) return;
+                            if (!_rig.IsWorn(scan.ItemId) && _rig.Coins < AccessoryDatabase.ScanPrice)
+                            {
+                                ShowToast($"코인이 {AccessoryDatabase.ScanPrice - _rig.Coins}개 모자라요");
+                                return;
+                            }
+                            bool wasWorn = _rig.IsWorn(scan.ItemId);
+                            _decorate.ToggleScan(scan.ItemId, scan.File, scan.Name, scan.Template);
+                            if (wasWorn && !_rig.IsWorn(scan.ItemId))
+                                ShowToast($"{scan.Name} 장식을 뺐어요 (코인 +{AccessoryDatabase.ScanPrice})");
+                        };
                         _drawerButtons.Add(button);
-                        _scanRows.Add((scan.ItemId, button));
+                        _scanRows.Add((scan.ItemId, button, price, coin));
                         index++;
                     }
                 _drawerContent.sizeDelta = new Vector2(296f, Mathf.CeilToInt(index / 3f) * 124f);
@@ -842,12 +861,20 @@ namespace Wonju.PaintApp.UI
                 price.color = worn ? Color.white : affordable ? UIStyle.Ink : UIStyle.Bad; // 착용 중 줄은 강조색 배경
                 coin.enabled = !worn && icons.coin != null;
             }
-            foreach (var (itemId, button) in _scanRows)
+            foreach (var (itemId, button, price, coin) in _scanRows)
             {
                 bool worn = ready && _rig.IsWorn(itemId);
+                bool affordable = ready && _rig.Coins >= AccessoryDatabase.ScanPrice;
                 button.SetSelected(worn);
                 button.SetInteractable(ready && (worn || _rig.CanAdd(true)));
+                price.text = worn ? "착용 중" : AccessoryDatabase.ScanPrice.ToString();
+                price.rectTransform.anchoredPosition = new Vector2(worn ? 0f : 20f, 3f);
+                price.alignment = worn ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
+                price.rectTransform.sizeDelta = new Vector2(worn ? 84f : 48f, 22f);
+                price.color = worn ? Color.white : affordable ? UIStyle.Ink : UIStyle.Bad;
+                coin.enabled = !worn && icons.coin != null;
             }
+            if (_leftClickHint != null) _leftClickHint.text = _decorating ? "왼쪽: 고르기·옮기기" : "왼쪽: 칠하기";
             _drawerMessage.text = _rig != null && !_rig.CanAdd(false) ? "장식은 5개까지"
                 : _scanTabOpen && _rig != null && !_rig.CanAdd(true) ? "스캔은 2개까지"
                 : _scanTabOpen && (_scans == null || _scans.Items.Count == 0) ? "아직 스캔한 물건이 없어요" : "";
@@ -873,7 +900,7 @@ namespace Wonju.PaintApp.UI
             const float width = 248f;
             var hint = UIFactory.Rect("MouseHint", canvas, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 24f), new Vector2(width, 140f));
             ui.RoundedImage(hint, UIStyle.Panel, 20f);
-            HintRow(hint, icons.mouseLeft, "왼쪽: 칠하기", 0);
+            _leftClickHint = HintRow(hint, icons.mouseLeft, "왼쪽: 칠하기", 0);
             HintRow(hint, icons.mouseRight, "오른쪽: 돌리기", 1);
             HintRow(hint, icons.mouseWheel, "휠: 크게 보기", 2);
 
@@ -993,11 +1020,11 @@ namespace Wonju.PaintApp.UI
             return button;
         }
 
-        void HintRow(RectTransform panel, Sprite sprite, string text, int row)
+        Text HintRow(RectTransform panel, Sprite sprite, string text, int row)
         {
             float y = -16f - row * 38f;
             UIFactory.IconImage(UIFactory.Rect("Icon", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, y), new Vector2(30f, 30f)), sprite, UIStyle.Quiet);
-            ui.Label(UIFactory.Rect("Text", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(62f, y), new Vector2(170f, 30f)),
+            return ui.Label(UIFactory.Rect("Text", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(62f, y), new Vector2(170f, 30f)),
                 text, 20, false, UIStyle.Ink, TextAnchor.MiddleLeft);
         }
 
@@ -1045,7 +1072,8 @@ namespace Wonju.PaintApp.UI
             SetPaintingEnabled(false);
             CharacterSnapshot.Capture(Camera.main, character, headlight, 180f, frontPreview);
             CharacterSnapshot.Capture(Camera.main, character, headlight, 0f, backPreview);
-            dialog.Open();
+            // 예산이 줄어(관제의 코인 초기화 등) 달린 장식 값이 넘으면 서버가 넘는 장식을 뺍니다 (규약 "코인").
+            dialog.Open(_rig != null && _rig.TotalPrice > _rig.Budget ? "코인을 넘은 장식은 빠져요" : null);
         }
 
         void OnSubmit()

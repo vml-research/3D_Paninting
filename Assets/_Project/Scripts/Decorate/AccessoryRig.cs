@@ -36,8 +36,6 @@ namespace Wonju.PaintApp
         [SerializeField] float scanDefaultLength = 0.15f;
         [Tooltip("양손이 다 찼을 때 스캔 장식을 다는 가슴 앞 자리 (Chest 기준)")]
         [SerializeField] Vector3 scanChestPosition = new(0f, 0.06f, 0.13f);
-        [Tooltip("한 회차에 받는 코인. 기본 장식을 달면 가격만큼 쓰고, 빼거나 되돌리면 돌려받습니다.")]
-        [SerializeField, Min(0)] int startingCoins = 100;
         [Tooltip("체형이 바뀌면 몸통(엉덩이·가슴) 장식을 표면을 따라 옮깁니다. 비우면 옮기지 않습니다.")]
         [SerializeField] BodyShaper body;
 
@@ -75,17 +73,34 @@ namespace Wonju.PaintApp
         /// <summary>장식이 달리거나, 빠지거나, 바뀌거나, 선택이 바뀌면 호출됩니다.</summary>
         public event Action Changed;
 
+        /// <summary>코인 예산 (서버 basePoints + VR 경기장에서 번 코인, PaintSession이 서버에서 받아 넣음). 바뀌면 Changed.</summary>
+        public int Budget
+        {
+            get => budget;
+            set
+            {
+                if (budget == value) return;
+                budget = value;
+                Changed?.Invoke();
+            }
+        }
+        int budget = CharacterContract.BasePoints;
+
+        /// <summary>붙인 장식 값의 합. 예산을 넘었으면(초기화 뒤 등) 새로 붙이기만 막고 떼기는 그대로 둡니다.</summary>
+        public int TotalPrice => database != null ? CharacterContract.TotalPrice(items.Select(p => p.Entry), database.PriceOf) : 0;
+
+        /// <summary>개수 상한만 봅니다 (안내 문구용).</summary>
         public bool CanAdd(bool scan) =>
             items.Count < CharacterContract.MaxAccessories && (!scan || ScanCount < CharacterContract.MaxScanAccessories);
 
-        // ───────────────────────── 코인 ─────────────────────────
-        // 남은 코인은 따로 저장하지 않고 지금 달린 장식에서 계산합니다. 그래서 빼기·되돌리기·새 회차에서 항상 맞습니다.
-        // 스캔 장식은 학생이 직접 만든 것이라 무료입니다.
+        /// <summary>개수 상한 + 코인 예산.</summary>
+        public bool CanAdd(bool scan, int price) => CanAdd(scan) && CharacterContract.FitsBudget(TotalPrice, price, Budget);
 
-        public int StartingCoins => startingCoins;
-        public int SpentCoins => items.Where(p => !p.IsScan).Sum(p => PriceOf(p.Entry.itemId));
-        public int Coins => startingCoins - SpentCoins;
-        public int PriceOf(string itemId) => database != null ? database.Find(itemId)?.price ?? 0 : 0;
+        // ───────────────────────── 코인 ─────────────────────────
+        // 남은 코인은 따로 저장하지 않고 예산에서 지금 달린 장식 값을 빼서 계산합니다. 그래서 빼기·되돌리기·새 회차에서 항상 맞습니다.
+        // 가격은 AccessoryDatabase(기본 장식)와 AccessoryDatabase.ScanPrice(스캔 장식)이며 서버도 같은 값으로 검사합니다.
+
+        public int Coins => Budget - TotalPrice;
         public bool CanAfford(AccessoryDatabase.Definition definition) => definition != null && definition.price <= Coins;
 
         /// <summary>같은 장식은 하나만 달 수 있습니다.</summary>
@@ -93,7 +108,7 @@ namespace Wonju.PaintApp
         public bool IsWorn(string itemId) => FindWorn(itemId) != null;
 
         public bool CanAddBuiltin(AccessoryDatabase.Definition definition) =>
-            definition != null && CanAdd(false) && !IsWorn(definition.itemId) && CanAfford(definition);
+            definition != null && !IsWorn(definition.itemId) && CanAdd(false, definition.price);
 
         // ───────────────────────── 달기·빼기 ─────────────────────────
 
@@ -114,7 +129,7 @@ namespace Wonju.PaintApp
         /// <summary>스캔 장식을 빈 손에, 양손이 다 찼으면 가슴 앞에 답니다. 가장 긴 변이 scanDefaultLength가 되게 줄입니다.</summary>
         public Placed AddScan(string itemId, string file, string displayName, GameObject template)
         {
-            if (template == null || !CanAdd(true) || IsWorn(itemId)) return null;
+            if (template == null || !CanAdd(true, AccessoryDatabase.ScanPrice) || IsWorn(itemId)) return null;
             var bounds = template.GetComponent<MeshFilter>().sharedMesh.bounds;
             float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
             float scale = longest > 0f ? Mathf.Clamp(scanDefaultLength / longest, 0.1f, 1f) : 1f;

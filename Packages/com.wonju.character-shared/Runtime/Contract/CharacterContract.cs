@@ -15,6 +15,17 @@ namespace Wonju.CharacterShared
         public const int MaxScanAccessories = 2;
         public const int MaxNameLength = 8;
         public static readonly int[] TextureSizes = { 1024, 2048 };
+        /// <summary>학생마다 처음 가진 코인. 예산 = BasePoints + 경기장에서 번 코인 (검사는 색칠 앱과 서버만, VR은 안 함).</summary>
+        public const int BasePoints = 100;
+
+        public static int TotalPrice(IEnumerable<AccessoryEntry> entries, Func<AccessoryEntry, int> priceOf)
+        {
+            int total = 0;
+            foreach (var entry in entries) total += priceOf(entry);
+            return total;
+        }
+
+        public static bool FitsBudget(int used, int price, int budget) => used + price <= budget;
 
         static readonly Regex ScanFilePattern = new(@"^scans/[A-Za-z0-9_-]{1,64}\.glb$");
 

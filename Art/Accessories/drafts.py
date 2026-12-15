@@ -823,6 +823,87 @@ def wand_01(body: Body) -> bpy.types.Object:
     return finish("wand_01", bm, origin, ["Purple", "Yellow"], "요술봉", HAND_BONES, "hand", rotation=rotation)
 
 
+# ───────────────────────── 원격(지시서 019) 장식 4종 ─────────────────────────
+# PaintWorld 쪽 작업에서 도형·에셋으로 먼저 만든 장식. 원점·회전을 그 처음 자리에 맞춥니다 (LEGACY와 같은 이유).
+LEGACY.update({
+    "wings_01": ((0.0, 0.55872, -0.12417), ((1.0, 0.0, 0.0), (0.0, 0.99797, 0.0637), (0.0, -0.0637, 0.99797))),
+    "water_gun_01": LEGACY["wand_01"],
+    "sword_01": LEGACY["wand_01"],
+    "staff_01": LEGACY["wand_01"],
+})
+
+
+def wings_01(body: Body) -> bpy.types.Object:
+    """날개: 하얀 깃털 세 장을 부채처럼 겹쳐 펼치고, 뿌리를 둥근 덮깃으로 감싼 작은 날개 (천사 날개보다 단순하고 귀여운 모양)."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("wings_01")
+    root = wing_root(body)
+    for side in (-1, 1):
+        base = wing_frame(root, side, 18)
+        for i, (length, width, lift) in enumerate(((0.25, 0.1, 32), (0.21, 0.09, 12), (0.165, 0.08, -8))):
+            # 깃털 하나: 뿌리는 좁고 끝은 둥근 물방울. 위 깃털일수록 길고 높이 들림. 겹친 깃털이 맞붙지 않게 조금씩 뒤로
+            feather = rounded_polygon([Vector((0.0, -width * 0.3)), Vector((length, -width * 0.5)),
+                                       Vector((length, width * 0.5)), Vector((0.0, width * 0.3))], width * 0.48, 4)
+            tilt = Matrix.Rotation(math.radians(lift), 4, "Y").inverted()
+            offset = Matrix.Translation((0.0, 0.006 * i, 0.012 - 0.012 * i))
+            slab(bm, feather, 0.014, base @ offset @ tilt, 0, bevel=0.004)
+        covert = rounded_polygon([Vector((-0.01, -0.035)), Vector((0.095, -0.02)), Vector((0.095, 0.065)), Vector((-0.01, 0.06))], 0.035, 4)
+        slab(bm, covert, 0.018, base @ Matrix.Translation((0.0, -0.006, 0.0)), 0, bevel=0.005)
+    flat_ngons(bm)
+    return finish("wings_01", bm, origin, ["White"], "날개", ["Chest"], "wings", rotation=rotation)
+
+
+def water_gun_01(body: Body) -> bpy.types.Object:
+    """물총: 하늘색 몸통이 앞을 보고, 주황 손잡이를 쥡니다. 위에 노란 물통, 앞에 주황 총구."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("water_gun_01")
+    s = hand_socket()
+    side_view = frame_axes(s, Vector((0, -1, 0)), Vector((0, 0, 1)))  # 로컬 x = 앞, z = 위, 두께 = 좌우
+    grip = rounded_polygon([Vector((-0.02, -0.05)), Vector((0.012, -0.05)), Vector((0.022, 0.05)), Vector((-0.014, 0.05))], 0.012, 3)
+    slab(bm, grip, 0.034, side_view, 1, bevel=0.006)
+    barrel = rounded_polygon([Vector((-0.045, 0.04)), Vector((0.12, 0.05)), Vector((0.12, 0.095)), Vector((-0.045, 0.105))], 0.022, 3)
+    slab(bm, barrel, 0.05, side_view, 0, bevel=0.01)
+    tank = s + Vector((0.0, 0.01, 0.13))
+    sphere(bm, tank, 0.034, 2, u=12, v=8, scale=(0.85, 1.1, 0.85))
+    tube(bm, [tank + Vector((0, 0, 0.02)), tank + Vector((0, 0, 0.042))], [0.012, 0.012], 8, 1)  # 물통 마개
+    muzzle = side_view @ Vector((0.12, 0.0, 0.0725))
+    tube(bm, [muzzle, muzzle + Vector((0, -0.035, 0)), muzzle + Vector((0, -0.04, 0))], [0.016, 0.016, 0.01], 10, 1)
+    tube(bm, [s + Vector((0, -0.015, 0.03)), s + Vector((0, -0.035, 0.02)), s + Vector((0, -0.04, 0.035))], [0.006] * 3, 6, 1)  # 방아쇠
+    flat_ngons(bm)
+    return finish("water_gun_01", bm, origin, ["Cyan", "Orange", "Yellow"], "물총", HAND_BONES, "hand", rotation=rotation)
+
+
+def sword_01(body: Body) -> bpy.types.Object:
+    """검: 갈색 손잡이를 쥐고 은색 날이 위로. 금색 코등이와 손잡이 끝 구슬. 날의 넓은 면이 정면을 봅니다."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("sword_01")
+    s = hand_socket()
+    tube(bm, [s + Vector((0, 0, z)) for z in (-0.05, 0.0, 0.05)], [0.013, 0.012, 0.013], 8, 0)
+    sphere(bm, s + Vector((0, 0, -0.062)), 0.018, 1, u=10, v=8)
+    guard = rounded_polygon([Vector((-0.065, -0.011)), Vector((0.065, -0.011)), Vector((0.065, 0.011)), Vector((-0.065, 0.011))], 0.01, 3)
+    slab(bm, guard, 0.03, frame_axes(s + Vector((0, 0, 0.062)), Vector((1, 0, 0)), Vector((0, 0, 1))), 1, bevel=0.005)
+    blade = [Vector((-0.022, 0.07)), Vector((0.022, 0.07)), Vector((0.022, 0.30)), Vector((0.0, 0.345)), Vector((-0.022, 0.30))]
+    slab(bm, blade, 0.012, frame_axes(s, Vector((1, 0, 0)), Vector((0, 0, 1))), 2, bevel=0.004)
+    flat_ngons(bm)
+    return finish("sword_01", bm, origin, ["Brown", "Gold", "Silver"], "검", HAND_BONES, "hand", rotation=rotation)
+
+
+def staff_01(body: Body) -> bpy.types.Object:
+    """마법 지팡이: 살짝 굽은 갈색 나무 막대, 위 끝이 말려 하늘색 구슬을 감쌉니다. 금색 고리 두 개."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("staff_01")
+    s = hand_socket()
+    shaft = spline([s + Vector((0, 0, -0.1)), s + Vector((0.004, 0, 0.05)), s + Vector((-0.004, 0, 0.18)), s + Vector((0, 0, 0.25))], 10)
+    tube(bm, shaft, [0.012, 0.012, 0.0115, 0.0115, 0.011, 0.011, 0.0105, 0.0105, 0.01, 0.01], 8, 0)
+    orb = s + Vector((0, 0, 0.295))
+    curl = [orb + Vector((0.045 * math.sin(a), 0.0, -0.045 * math.cos(a))) for a in (math.radians(d) for d in range(0, 300, 30))]
+    tube(bm, [s + Vector((0, 0, 0.24))] + curl, [0.01] * 3 + [0.009] * 4 + [0.007] * 3 + [0.004], 8, 0)
+    sphere(bm, orb, 0.03, 2, u=14, v=10)
+    for z in (0.0, 0.215):
+        tube(bm, circle(s + Vector((0, 0, z)), Vector((0, 0, 1)), 0.0135, 12), [0.004] * 12, 6, 1, closed=True)
+    return finish("staff_01", bm, origin, ["Brown", "Gold", "Cyan"], "마법 지팡이", HAND_BONES, "hand", rotation=rotation)
+
+
 DRAFTS = {
     "cat_ears_01": cat_ears_01,
     "dog_ears_01": dog_ears_01,
@@ -849,6 +930,10 @@ DRAFTS = {
     "backpack_01": backpack_01,
     "crown_01": crown_01,
     "wand_01": wand_01,
+    "wings_01": wings_01,
+    "water_gun_01": water_gun_01,
+    "sword_01": sword_01,
+    "staff_01": staff_01,
 }
 
 

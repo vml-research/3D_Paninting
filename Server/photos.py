@@ -1,6 +1,10 @@
 """Quest 손 카메라 사진 저장 (POST /api/photos). 운영자가 data/photos 폴더에서 꺼내 쓴다."""
+from __future__ import annotations  # PhotoStore.list 메서드가 list 타입 이름을 가린다
+
+import io
 import re
 import threading
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -9,6 +13,8 @@ from fastapi import HTTPException
 from logs import DEVICE_RE
 
 MAX_PHOTO = 4 * 1024 * 1024
+# save()가 만드는 이름만 내준다 (경로 문자·다른 파일 거부)
+PHOTO_NAME_RE = r"(?:\d{2}번|번호없음)_\d{8}-\d{6}_[a-z]+-[0-9a-f]{1,16}(?:_\d+)?\.jpg"
 JPEG_SIGNATURE = b"\xff\xd8\xff"
 
 
@@ -42,3 +48,25 @@ class PhotoStore:
             return []
         files = sorted(self.photos_dir.glob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True)
         return [p.name for p in files]
+
+    def list_for(self, character_id: int) -> list[str]:
+        """한 번호(학생 PC)의 사진만, 최신 먼저."""
+        prefix = f"{character_id:02d}번_"
+        return [name for name in self.list() if name.startswith(prefix)]
+
+    def path_of(self, name: str) -> Path:
+        """사진 파일 경로. 이름 규칙에 안 맞거나 없으면 404."""
+        if re.fullmatch(PHOTO_NAME_RE, name) is None:
+            raise HTTPException(404, "사진이 없습니다.")
+        path = self.photos_dir / name
+        if not path.is_file():
+            raise HTTPException(404, "사진이 없습니다.")
+        return path
+
+    def zip_for(self, character_id: int) -> bytes:
+        """한 번호의 사진 모두를 zip으로 (JPEG라 압축하지 않음)."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+            for name in self.list_for(character_id):
+                archive.write(self.photos_dir / name, name)
+        return buffer.getvalue()

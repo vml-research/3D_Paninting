@@ -3,7 +3,7 @@
 규약: [../CONTRACT.md](../CONTRACT.md). 이 폴더를 서버의 `characters/`·`scans/`처럼 그대로 읽어 시험할 수 있습니다.
 텍스처 PNG는 모두 같은 기본 컬러 텍스처(1024×1024)이고, `scans/ab12.glb`는 한 변 10cm 주황 정육면체(삼각형 12개, 피벗 중심)입니다.
 
-시험할 때 알려진 장식은 `hat_01`, `glasses_01`, `backpack_01`, `crown_01`, `wand_01`, 알려진 본은 `Head`, `Chest`, `Hips`, `Left_Hand_Socket`, `Right_Hand_Socket`으로 둡니다 (`expected.json`의 `knownItems`, `knownBones`).
+시험할 때 알려진 장식은 `item_ids.json`의 16개(`hat_01` … `staff_01`), 알려진 본은 `Head`, `Chest`, `Hips`, `Left_Hand_Socket`, `Right_Hand_Socket`으로 둡니다 (`expected.json`의 `knownItems`, `knownBones`).
 
 | 파일 | 경우 | Quest에 보여야 할 장식 | 경고 로그 |
 | --- | --- | --- | --- |

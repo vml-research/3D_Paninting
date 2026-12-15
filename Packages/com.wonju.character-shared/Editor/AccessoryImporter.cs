@@ -44,23 +44,6 @@ namespace Wonju.CharacterShared.Editor
 
         public static readonly string[] Categories = { "head", "body", "tail", "wings", "hand" };
 
-        /// <summary>새 장식의 처음 가격 (코인). 가져온 뒤에는 DB에서 장식마다 고치며, 다시 가져와도 고친 값을 유지합니다.</summary>
-        public static int DefaultPrice(string category) => category switch
-        {
-            "wings" => 50,
-            "head" => 20,
-            "body" or "tail" => 15,
-            "hand" => 10,
-            _ => 15,
-        };
-
-        /// <summary>가격 순서 규칙의 등급: 날개 2 > 머리 1 > 나머지 0. 높은 등급의 가장 싼 장식이 낮은 등급의 가장 비싼 장식보다 비싸야 합니다.</summary>
-        public static int PriceTier(string category) => category switch
-        {
-            "wings" => 2,
-            "head" => 1,
-            _ => 0,
-        };
 
         /// <summary>Blender에서 가져온 장식인지 (메시가 Models/의 FBX에서 옴)</summary>
         public static bool IsImported(AccessoryDatabase.Definition definition)
@@ -130,9 +113,8 @@ namespace Wonju.CharacterShared.Editor
                 try
                 {
                     var definition = ImportItem(item, character, out var problems);
-                    var previous = db.Find(item.itemId);
                     if (definition != null)
-                        definition.price = previous != null && previous.price > 0 ? previous.price : DefaultPrice(item.category);
+                        definition.price = AccessoryPrices.Of(item.itemId);
                     if (definition == null)
                     {
                         skipped.Add($"{item.itemId}: {string.Join("; ", problems)}");

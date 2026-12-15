@@ -72,23 +72,14 @@ namespace Wonju.Tests
         }
 
         [Test]
-        public void PricesFollowCategoryOrder()
+        public void PricesComeFromPriceTable()
         {
-            const int startingCoins = 100; // AccessoryRig.startingCoins 기본값
             foreach (var d in Db.Items)
             {
-                Assert.Contains(d.category, AccessoryImporter.Categories, $"{d.itemId}: 분류 '{d.category}'가 없거나 목록에 없습니다 (가격 순서를 정할 수 없음)");
-                Assert.Greater(d.price, 0, $"{d.itemId}: 가격이 없습니다");
-                Assert.LessOrEqual(d.price, startingCoins, $"{d.itemId}: 처음 받는 코인으로 살 수 없습니다");
-            }
-            // 날개 > 머리 > 몸·꼬리·손: 높은 등급의 가장 싼 장식이 낮은 등급의 가장 비싼 장식보다 비싸야 합니다.
-            var tiers = Db.Items.GroupBy(d => AccessoryImporter.PriceTier(d.category)).OrderBy(g => g.Key).ToList();
-            for (int i = 1; i < tiers.Count; i++)
-            {
-                var cheapest = tiers[i].OrderBy(d => d.price).First();
-                var priciest = tiers[i - 1].OrderByDescending(d => d.price).First();
-                Assert.Greater(cheapest.price, priciest.price,
-                    $"{cheapest.itemId}({cheapest.category}, {cheapest.price})이 {priciest.itemId}({priciest.category}, {priciest.price})보다 비싸야 합니다");
+                Assert.Contains(d.category, AccessoryImporter.Categories, $"{d.itemId}: 분류 '{d.category}'가 없거나 목록에 없습니다");
+                Assert.IsTrue(AccessoryPrices.Has(d.itemId), $"{d.itemId}: AccessoryPrices에 가격이 없습니다");
+                Assert.AreEqual(AccessoryPrices.Of(d.itemId), d.price, $"{d.itemId}: DB 가격이 AccessoryPrices와 다릅니다. Export Accessory IDs를 실행하세요.");
+                Assert.LessOrEqual(d.price, CharacterContract.BasePoints, $"{d.itemId}: 처음 받는 코인으로 살 수 없습니다");
             }
         }
 
@@ -106,13 +97,17 @@ namespace Wonju.Tests
                 Assert.IsTrue(AccessoryImporter.IsImported(d), $"{d.itemId}: Blender에서 가져온 모델이 아닙니다");
         }
 
-        // 처음 5종은 기본 도형 임시 모델이던 시절의 처음 자리. 이미 저장된 캐릭터 파일의 pos·rot가 이 원점·축을 기준으로 하므로
+        // 처음 5종과 지시서 019의 4종은 임시 모델이던 시절의 처음 자리. 이미 저장된 캐릭터 파일의 pos·rot가 이 원점·축을 기준으로 하므로
         // 모델을 다시 만들어도 바뀌면 안 됩니다 (drafts.py의 LEGACY).
         [TestCase("hat_01", "Head", 0f, 0.25f, 0f, 0f, 0f, 0f)]
         [TestCase("glasses_01", "Head", 0f, 0.14f, 0.16f, 0f, 0f, 0f)]
         [TestCase("backpack_01", "Chest", 0f, 0.07f, -0.1f, 0f, 0f, 0f)]
         [TestCase("crown_01", "Head", 0f, 0.27f, 0f, 0f, 0f, 0f)]
         [TestCase("wand_01", "Right_Hand_Socket", 0f, 0f, 0f, 90f, 0f, 0f)]
+        [TestCase("wings_01", "Chest", 0f, 0.1f, -0.12f, 0f, 0f, 0f)]
+        [TestCase("water_gun_01", "Right_Hand_Socket", 0f, 0f, 0f, 90f, 0f, 0f)]
+        [TestCase("sword_01", "Right_Hand_Socket", 0f, 0f, 0f, 90f, 0f, 0f)]
+        [TestCase("staff_01", "Right_Hand_Socket", 0f, 0f, 0f, 90f, 0f, 0f)]
         public void LegacyItemsKeepTheirPlacement(string itemId, string bone, float px, float py, float pz, float rx, float ry, float rz)
         {
             var d = Db.Find(itemId);

@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "Contract" / "samples"
 TEXTURE = ROOT / "Packages" / "com.wonju.character-shared" / "Runtime" / "Textures" / "DefaultColor.png"
 
-KNOWN_ITEMS = ["hat_01", "glasses_01", "backpack_01", "crown_01", "wand_01"]
+KNOWN_ITEMS = [
+    "hat_01", "glasses_01", "backpack_01", "crown_01", "wand_01",
+    "bunny_ears_01", "bear_ears_01", "halo_01", "wings_01", "water_gun_01", "cat_ears_01", "devil_horns_01", "cat_tail_01", "devil_tail_01", "sword_01", "staff_01",
+]
 KNOWN_BONES = ["Head", "Chest", "Hips", "Left_Hand_Socket", "Right_Hand_Socket"]
 
 

@@ -29,10 +29,13 @@ namespace Wonju.Tests
             {
                 public string itemId;
                 public string[] allowedBones;
+                public int price;
             }
 
             public string[] bones;
             public Item[] items;
+            public int scanPrice;
+            public int basePoints;
         }
 
         static AccessoryDatabase Db => AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(DatabasePath);
@@ -52,6 +55,20 @@ namespace Wonju.Tests
             CollectionAssert.AreEqual(Db.Items.Select(d => d.itemId).ToArray(), export.items.Select(i => i.itemId).ToArray(),
                 "Contract/item_ids.json이 오래됐습니다. Tools > Character > Export Accessory IDs를 실행하세요.");
             CollectionAssert.AreEqual(Db.AttachableBones.ToArray(), export.bones);
+            CollectionAssert.AreEqual(Db.Items.Select(d => d.price).ToArray(), export.items.Select(i => i.price).ToArray(),
+                "Contract/item_ids.json의 가격이 DB와 다릅니다. Tools > Character > Export Accessory IDs를 실행하세요.");
+            Assert.AreEqual(AccessoryDatabase.ScanPrice, export.scanPrice);
+            Assert.AreEqual(CharacterContract.BasePoints, export.basePoints);
+        }
+
+        [Test]
+        public void EveryItemHasPrice()
+        {
+            foreach (var d in Db.Items)
+                Assert.Greater(d.price, 0, $"{d.itemId}: 가격 없음 (AccessoryPrices)");
+            Assert.AreEqual(50, Db.PriceOf(new AccessoryEntry { itemId = "x", source = AccessoryEntry.SourceScan }));
+            Assert.AreEqual(50, Db.Find("wings_01").price);
+            Assert.AreEqual(10, Db.Find("glasses_01").price);
         }
 
         [Test]

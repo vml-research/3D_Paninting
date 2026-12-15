@@ -32,6 +32,7 @@ TOO_MANY_SCANS = "TooManyScans"
 TOO_MANY_ACCESSORIES = "TooManyAccessories"
 BAD_BODY = "BadBody"
 UNKNOWN_SCAN = "UnknownScan"  # 서버 전용: 등록되지 않은 스캔 (C#에는 없음, Quest는 GLB를 못 받으면 건너뜀)
+OVER_BUDGET = "OverBudget"  # 서버 전용: 장식 값의 합이 코인을 넘음 (C#에는 없음, VR은 예산을 검사하지 않음)
 
 
 @dataclass
@@ -114,6 +115,28 @@ def sanitize(
         kept.append(_copy(entry))
 
     return Result({"id": character_id, "name": name, "texture": texture, "accessories": kept, "body": {"build": build}}, issues)
+
+
+def load_prices(item_ids: dict[str, Any]) -> tuple[Callable[[dict[str, Any]], int], int]:
+    """item_ids.json에서 (장식 → 가격, basePoints). 가격 필드가 없으면(옛 파일) 0."""
+    prices = {i["itemId"]: int(i.get("price", 0)) for i in item_ids["items"]}
+    scan_price = int(item_ids.get("scanPrice", 0))
+    return (lambda entry: scan_price if _source(entry) == "scan" else prices.get(entry.get("itemId"), 0)), int(item_ids.get("basePoints", 0))
+
+
+def apply_budget(data: dict[str, Any], price_of: Callable[[dict[str, Any]], int], budget: int) -> list[Issue]:
+    """sanitize 뒤 서버만: 장식을 앞에서부터 더해 예산을 처음 넘는 장식부터 끝까지 버립니다 (data를 고침).
+    index는 정리된 목록 안 위치입니다."""
+    accessories = data["accessories"]
+    total = 0
+    for index, entry in enumerate(accessories):
+        total += price_of(entry)
+        if total > budget:
+            issues = [Issue(OVER_BUDGET, i, f"코인이 모자라 뺌 (예산 {budget}): {e['itemId']}")
+                      for i, e in enumerate(accessories[index:], start=index)]
+            del accessories[index:]
+            return issues
+    return []
 
 
 def _source(entry: dict[str, Any]) -> str:

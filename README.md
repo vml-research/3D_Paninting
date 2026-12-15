@@ -2,7 +2,7 @@
 
 학생이 PC에서 3D 캐릭터를 마우스로 돌려 가며 칠하고, 완료하면 운영 PC 서버로 캐릭터(텍스처 PNG + 별명·장식 JSON)를 보냅니다. Quest 앱은 같은 서버에서 받아 아바타에 입힙니다.
 
-Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 저장소를 같은 폴더에 나란히 둡니다 (VR 앱이 `Packages/com.wonju.character-shared`를 `file:` 경로로 참조하고, VR 저장소의 서버 컨트롤 창이 `Server/`를 실행).
+Quest VR 앱은 같은 담당자의 저장소 `PaintWorld`(https://github.com/vml-research/PaintWorld, 코드 네임스페이스는 `JobExperienceWorld`)이며, 두 저장소를 같은 폴더에 나란히 둡니다 (VR 앱이 `Packages/com.wonju.character-shared`를 `file:` 경로로 참조하고, VR 저장소의 서버 컨트롤 창이 `Server/`를 실행).
 
 | 위치 | 내용 |
 | --- | --- |
@@ -28,9 +28,10 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
 ## 장식 조절
 
 - **장식 목록**: 썸네일 3열 격자이며 분류 탭(머리 / 몸·꼬리 / 날개 / 손)으로 나뉩니다. 분류는 `AccessoryDatabase`의 `category`입니다. 꼬리·가방처럼 등 뒤에 다는 장식을 달면 카메라가 뒤쪽으로 돌아가 바로 보입니다.
-- **코인**: 회차마다 100개를 받고(위쪽 코인 표시), 기본 장식을 달면 가격만큼 씁니다. 장식을 빼거나 되돌리면 돌려받고, 스캔 장식은 무료입니다.
-  - 가격은 `AccessoryDatabase`의 `price`에서 장식마다 정합니다. 날개 > 머리 > 몸·꼬리·손 순서여야 합니다 (`AccessoryImportTests`가 검사). 새로 가져온 장식은 분류별 기본값(날개 50, 머리 20, 몸·꼬리 15, 손 10)으로 시작하며, 다시 가져와도 고친 가격은 그대로입니다.
-  - 받는 코인 수는 `AccessoryRig`의 `startingCoins`입니다.
+- **코인** (지시서 026): 위쪽에 남은 코인이 보이고, 장식을 달면 가격만큼 씁니다. 장식을 빼거나 되돌리면 돌려받습니다. 스캔 장식은 모두 50개입니다.
+  - 예산 = 기본 100(`CharacterContract.BasePoints`) + 그 PC 번호가 VR 경기장에서 번 코인. 색칠 앱이 서버 `GET /api/points/{id}`에서 5초마다 받고, 늘면 "코인 +n!"을 띄웁니다. 회차 초기화는 번 코인을 지우지 않습니다 (관제의 코인 초기화만).
+  - 가격의 정본은 에디터 `AccessoryPrices`입니다. 바꾼 뒤 **Tools > Character > Export Accessory IDs**를 실행하면 DB와 `Contract/item_ids.json`(서버가 같은 값으로 예산 검사)이 바뀝니다. 운영 PC 서버의 `item_ids.json`도 바꿔야 합니다.
+  - API·필드 이름은 예전 그대로 `points`입니다 (`/api/points`, `basePoints`). 화면 글자만 코인입니다.
 - 같은 장식은 하나만 달 수 있습니다. 목록에서 달고 있는 장식(“착용 중”)을 다시 누르면 그 장식을 뺍니다 (코인이 돌아오고, 되돌리기로 다시 달 수 있음). 코인이 모자란 장식은 가격이 빨갛게 보이고, 누르면 몇 개 모자란지 알려 줍니다.
 - 손 장식은 오른손에 먼저 들고, 오른손이 차 있으면 빈 왼손에 듭니다.
 - 장식을 달면 그 옆에 "꾹 누른 채 끌면 옮겨져요" 말풍선이 뜹니다. 회차마다 장식을 한 번 옮기면 사라집니다. 마우스를 올린 장식에는 옅은 파란 테두리가 생겨 잡을 수 있다는 것을 보여 줍니다.
@@ -50,12 +51,12 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
 2. 장식 만들기: `Accessories` 컬렉션에 메시 오브젝트 하나 = 장식 하나.
    - 오브젝트 이름이 `itemId`(영문 소문자·숫자·`_`), 원점은 캐릭터에 닿는 지점, 크기 1(적용).
    - 사용자 속성: `wonju_name`(목록 이름), `wonju_bones`(붙일 본, 쉼표로), `wonju_category`(head·body·tail·wings·hand).
-   - 재질은 팔레트(Red·Cream·Dark·Gold·Blue·Purple·Yellow·Pink·Brown·Orange·Green)만. 면 수 예산: 머리 800, 몸·꼬리·손 1200, 날개 2000. 가장 긴 변 0.5 m 이하.
+   - 재질은 팔레트(Red·Cream·Dark·Gold·Blue·Purple·Yellow·Pink·Brown·Orange·Green·White·Cyan·Silver)만. 면 수 예산: 머리 800, 몸·꼬리·손 1200, 날개 2000. 가장 긴 변 0.5 m 이하.
    - 간단한 모양은 초안 스크립트로 만들 수 있습니다: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/drafts.py -- cat_ears_01` (있는 장식은 건너뜀, 다시 만들려면 `--force`)
-   - `hat_01`·`glasses_01`·`backpack_01`·`crown_01`·`wand_01`은 예전 임시 모델의 원점·회전(`drafts.py`의 `LEGACY`)을 그대로 씁니다. 이미 저장된 캐릭터 파일의 `pos`·`rot`가 그 자리를 기준으로 하므로 바꾸지 마세요 (`AccessoryImportTests`가 검사).
+   - `hat_01`·`glasses_01`·`backpack_01`·`crown_01`·`wand_01`과 지시서 019의 `wings_01`·`water_gun_01`·`sword_01`·`staff_01`은 예전 임시 모델의 원점·회전(`drafts.py`의 `LEGACY`)을 그대로 씁니다. 이미 저장된 캐릭터 파일의 `pos`·`rot`가 그 자리를 기준으로 하므로 바꾸지 마세요 (`AccessoryImportTests`가 검사).
 3. 내보내기: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/export_accessories.py` → `Runtime/Accessories/Models/`에 FBX와 `accessories.json`. 규격을 어긴 장식이 있으면 이유를 보여 주고 실패합니다.
 4. Unity에서 **Tools > Character > Import Accessories (Blender)**: 축·좌우·면 수·재질을 다시 검사하고 프리팹, DB 항목(처음 자리 포함), 썸네일, `Contract/item_ids.json`을 만듭니다.
-5. 새 `itemId`는 `Contract/samples/expected.json`의 `knownItems`와 `Contract/CONTRACT.md` 표에 추가하고, 테스트(`AccessoryImportTests`)를 돌린 뒤 VR 앱에서 머리·몸에 맞게 붙는지 확인합니다.
+5. 새 `itemId`는 `AccessoryPrices`(가격), `Contract/samples/expected.json`의 `knownItems`, `Contract/CONTRACT.md` 표에 추가하고, 테스트(`AccessoryImportTests`)를 돌린 뒤 VR 앱에서 머리·몸에 맞게 붙는지 확인합니다.
 
 썸네일만 다시 만들려면 **Tools > Character > Render Accessory Icons**.
 

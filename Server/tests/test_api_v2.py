@@ -99,8 +99,10 @@ def test_reupload_bumps_version_and_list_is_sorted(client):
     assert [(c["id"], c["version"]) for c in listed] == [(2, 2), (10, 1)]
 
 
-def test_server_stores_sanitized_json(client):
+def test_server_stores_sanitized_json(client, app):
     """장식 7개(8.json)를 보내면 5개만 저장하고 경고를 돌려줍니다."""
+    # 앞 5개 값이 120이라 기본 코인 100으로는 예산 검사(026)에도 걸린다 → 개수 검사만 보려고 20을 적립
+    TestClient(app, client=("127.0.0.1", 12345)).post("/api/points", json={"items": [{"id": 8, "add": 20}]})
     res = upload_character(client, 8, sample("8.json"))
     assert res.status_code == 200
     assert [w["code"] for w in res.json()["warnings"]] == ["TooManyAccessories", "TooManyAccessories"]
