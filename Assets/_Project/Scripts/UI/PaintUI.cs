@@ -689,7 +689,7 @@ namespace Wonju.PaintApp.UI
                         label.verticalOverflow = VerticalWrapMode.Truncate;
                         var button = rect.gameObject.AddComponent<IconButton>();
                         button.Init(background, null, label, scan.Name);
-                        button.Clicked += () => { if (_decorate != null) _decorate.AddScan(scan.ItemId, scan.File, scan.Name, scan.Template); };
+                        button.Clicked += () => { if (_decorate != null) _decorate.ToggleScan(scan.ItemId, scan.File, scan.Name, scan.Template); };
                         _drawerButtons.Add(button);
                         _scanRows.Add((scan.ItemId, button));
                         index++;
@@ -728,7 +728,9 @@ namespace Wonju.PaintApp.UI
                                 return;
                             }
                             bool wasWorn = _rig.IsWorn(entry.itemId);
-                            _decorate.AddBuiltin(entry);
+                            _decorate.ToggleBuiltin(entry);
+                            if (wasWorn && !_rig.IsWorn(entry.itemId))
+                                ShowToast($"{entry.displayName} 장식을 뺐어요 (코인 +{entry.price})");
                             // 꼬리·가방처럼 등 뒤에 다는 장식은 정면에서 안 보이므로, 달자마자 뒤쪽에서 비스듬히 보여 줍니다.
                             if (!wasWorn && _rig.IsWorn(entry.itemId) && entry.defaultPosition.z < BackAccessoryDepth && orbit != null)
                                 orbit.ViewFrom(BackViewAngle);

@@ -256,21 +256,22 @@ namespace Wonju.PaintApp
 
         // ───────────────────────── 패널·서랍에서 부르는 동작 (모두 되돌리기 기록) ─────────────────────────
 
-        /// <summary>이미 달고 있는 장식이면 새로 달지 않고 그 장식을 선택합니다.</summary>
-        public void AddBuiltin(Wonju.CharacterShared.AccessoryDatabase.Definition definition)
+        /// <summary>목록에서 누른 장식을 답니다. 이미 달고 있으면 뺍니다 (코인은 돌아오고, 되돌리기로 다시 달 수 있음).</summary>
+        public void ToggleBuiltin(Wonju.CharacterShared.AccessoryDatabase.Definition definition)
         {
-            if (definition == null) return;
+            if (definition == null || mode != DragMode.None) return;
             var worn = rig.FindWorn(definition.itemId);
-            if (worn != null) { rig.Select(worn); return; }
+            if (worn != null) { RemoveWorn(worn); return; }
             if (!rig.CanAddBuiltin(definition)) return;
             var before = rig.Snapshot();
             if (rig.AddBuiltin(definition) != null) Record(before);
         }
 
-        public void AddScan(string itemId, string file, string name, GameObject template)
+        public void ToggleScan(string itemId, string file, string name, GameObject template)
         {
+            if (mode != DragMode.None) return;
             var worn = rig.FindWorn(itemId);
-            if (worn != null) { rig.Select(worn); return; }
+            if (worn != null) { RemoveWorn(worn); return; }
             if (!rig.CanAdd(true)) return;
             var before = rig.Snapshot();
             if (rig.AddScan(itemId, file, name, template) != null) Record(before);
@@ -283,6 +284,13 @@ namespace Wonju.PaintApp
         }
         public void ResetSelected() => Edit(() => rig.ResetPlacement(rig.Selected));
         public void RemoveSelected() => Edit(() => rig.Remove(rig.Selected));
+
+        void RemoveWorn(AccessoryRig.Placed worn)
+        {
+            var before = rig.Snapshot();
+            rig.Remove(worn);
+            Record(before);
+        }
         public void AttachSelected(string boneName)
         {
             if (!rig.CanAttachTo(rig.Selected, boneName) || rig.Selected.Entry.bone == boneName) return;
