@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using Wonju.CharacterShared;
 
 namespace Wonju.PaintApp.UI
 {
@@ -18,6 +19,7 @@ namespace Wonju.PaintApp.UI
         public struct Icons
         {
             public Sprite brush, eraser, fill, picker, undo, redo, viewReset, faceView, rotateLeft, rotateRight, done, wifi, wifiOff, mouseLeft, mouseRight, mouseWheel;
+            [Tooltip("코인 표시용 컬러 아이콘 (색을 입히지 않음)")] public Sprite coin;
         }
 
         static readonly (string name, int rgb)[] Palette =
@@ -83,6 +85,11 @@ namespace Wonju.PaintApp.UI
         IconButton _paintModeButton, _decorateModeButton, _bodyModeButton, _builtinTab, _scanTab, _smallerButton, _biggerButton;
         Text _drawerMessage;
         readonly List<IconButton> _drawerButtons = new();
+        // 기본 장식 줄: 가격·착용 상태를 RefreshDecorations에서 갱신
+        readonly List<(AccessoryDatabase.Definition definition, IconButton button, Text price, Image coin)> _builtinRows = new();
+        readonly List<(string itemId, IconButton button)> _scanRows = new();
+        Text _coinText;
+        RectTransform _dragHint, _dragHintTail, _canvasRect;
         readonly List<(float build, IconButton button)> _bodyButtons = new();
         readonly List<IconButton> _transformButtons = new();
         readonly List<(string bone, IconButton button)> _boneButtons = new();
@@ -90,6 +97,21 @@ namespace Wonju.PaintApp.UI
         RectTransform _guide;
         Mode _mode;
         bool _scanTabOpen;
+        int _category; // 기본 장식 분류 탭 (Categories 순서)
+        readonly List<IconButton> _categoryButtons = new();
+        RectTransform _drawerViewport;
+
+        /// <summary>기본 장식 분류 탭: 이름과 들어가는 AccessoryDatabase 분류. 날개는 몸 탭에 들어갑니다.</summary>
+        static readonly (string label, string[] categories)[] Categories =
+        {
+            ("머리", new[] { "head" }),
+            ("몸·꼬리", new[] { "body", "tail", "wings" }),
+            ("손", new[] { "hand" }),
+        };
+
+        /// <summary>처음 자리가 본보다 이만큼(m) 뒤에 있는 장식은 등 뒤 장식으로 보고, 달 때 BackViewAngle에서 보여 줍니다.</summary>
+        const float BackAccessoryDepth = -0.03f, BackViewAngle = 150f;
+        const float GridCellWidth = 92f, GridCellHeight = 96f, GridPitchX = 98f, GridPitchY = 100f; // 머리 탭(11개)이 스크롤 없이 4줄에 다 보이게
         bool _inputEnabled = true;
 
         bool _painting => _mode == Mode.Paint;
@@ -113,6 +135,7 @@ namespace Wonju.PaintApp.UI
             BuildBodyPanel(canvas);
             BuildSelectionBar(canvas);
             BuildSteps(canvas);
+            BuildDragHint(canvas);
 
             frontPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewFront", antiAliasing = 4 };
             backPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewBack", antiAliasing = 4 };
@@ -210,6 +233,7 @@ namespace Wonju.PaintApp.UI
             if (toast.gameObject.activeSelf && Time.unscaledTime >= toastHideAt)
                 toast.gameObject.SetActive(false);
             // 안내는 화면 아무 곳이나 누르거나(GuideCatcher) 아무 키나 누르면 닫힙니다.
+            UpdateDragHint();
             if (_guide.gameObject.activeSelf && UnityEngine.InputSystem.Keyboard.current != null
                 && UnityEngine.InputSystem.Keyboard.current.anyKey.wasPressedThisFrame)
                 HideGuide();
@@ -223,6 +247,72 @@ namespace Wonju.PaintApp.UI
         }
 
         void HideGuide() => _guide.gameObject.SetActive(false);
+
+        /// <summary>
+        /// 장식을 끌어서 옮길 수 있다는 것을 모르는 학생이 많아, 선택된 장식 위에 말풍선을 띄웁니다.
+        /// 이번 회차에 한 번 옮기면 다시 나오지 않습니다 (DecorateController.HasMovedAccessory).
+        /// </summary>
+        void BuildDragHint(Transform canvas)
+        {
+            _canvasRect = (RectTransform)canvas;
+            _dragHint = UIFactory.Rect("DragHint", canvas, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(300f, 56f));
+            ui.RoundedImage(_dragHint, UIStyle.Accent, 18f).raycastTarget = false;
+            // 장식 쪽을 가리키는 꼬리 (45° 돌린 사각형). 말풍선이 어느 쪽에 뜨는지에 따라 옮깁니다.
+            _dragHintTail = UIFactory.Rect("Tail", _dragHint, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 18f));
+            _dragHintTail.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var tailImage = _dragHintTail.gameObject.AddComponent<Image>();
+            tailImage.color = UIStyle.Accent;
+            tailImage.raycastTarget = false;
+            _dragHintTail.SetAsFirstSibling();
+            var icon = UIFactory.IconImage(UIFactory.Rect("Icon", _dragHint, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(30f, 30f)), icons.mouseLeft, Color.white);
+            icon.raycastTarget = false;
+            var text = ui.Label(UIFactory.Rect("Text", _dragHint, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(54f, 0f), new Vector2(240f, 40f)),
+                "꾹 누른 채 끌면 옮겨져요", 21, true, Color.white, TextAnchor.MiddleLeft);
+            text.raycastTarget = false;
+            _dragHint.sizeDelta = new Vector2(54f + text.preferredWidth + 20f, 56f);
+            _dragHint.gameObject.SetActive(false);
+        }
+
+        void UpdateDragHint()
+        {
+            if (_dragHint == null) return;
+            var selected = _rig != null ? _rig.Selected : null;
+            var cam = Camera.main;
+            bool show = _decorating && _decorate != null && _inputEnabled && !_decorate.HasMovedAccessory && !_decorate.IsDragging
+                        && selected != null && selected.Instance != null && cam != null && !_guide.gameObject.activeSelf && !dialog.IsOpen;
+            if (show) show = PlaceDragHint(selected, cam);
+            if (_dragHint.gameObject.activeSelf != show) _dragHint.gameObject.SetActive(show);
+        }
+
+        /// <summary>장식을 가리지 않게 화면에서 장식 오른쪽(자리가 없으면 왼쪽)에 붙여 띄웁니다.</summary>
+        bool PlaceDragHint(AccessoryRig.Placed selected, Camera cam)
+        {
+            var renderer = selected.Instance.GetComponentInChildren<Renderer>();
+            if (renderer == null) return false;
+            var b = renderer.bounds;
+            Vector2 min = new(float.MaxValue, float.MaxValue), max = new(float.MinValue, float.MinValue);
+            for (int k = 0; k < 8; k++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1));
+                var screen = cam.WorldToScreenPoint(corner);
+                if (screen.z <= 0f) return false;
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, screen, null, out var local)) return false;
+                min = Vector2.Min(min, local);
+                max = Vector2.Max(max, local);
+            }
+            var half = _canvasRect.rect.size * 0.5f;
+            float width = _dragHint.sizeDelta.x;
+            const float gap = 22f, leftLimit = 150f, rightLimit = 360f; // 왼쪽 도구 막대, 오른쪽 장식 목록
+            bool right = max.x + gap + width <= half.x - rightLimit;
+            float bob = Mathf.Sin(Time.unscaledTime * 4f) * 6f; // 옆으로 살짝 들썩여 눈에 띄게
+            float x = right ? max.x + gap + bob : Mathf.Max(min.x - gap - bob, -half.x + leftLimit + width);
+            float y = Mathf.Clamp((min.y + max.y) * 0.5f, -half.y + 260f, half.y - 110f);
+            _dragHint.pivot = new Vector2(right ? 0f : 1f, 0.5f);
+            _dragHint.anchoredPosition = new Vector2(x, y);
+            _dragHintTail.anchorMin = _dragHintTail.anchorMax = new Vector2(right ? 0f : 1f, 0.5f);
+            _dragHintTail.anchoredPosition = Vector2.zero;
+            return true;
+        }
 
         // ───────────────────────── 화면 구성 ─────────────────────────
 
@@ -263,6 +353,15 @@ namespace Wonju.PaintApp.UI
             doneButton.Init(bg, icon, label, "다 칠했으면 눌러서 보내요");
             doneButton.SetNormalColors(UIStyle.Accent, Color.white);
             doneButton.Clicked += OpenDialog;
+
+            var coins = UIFactory.Rect("Coins", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-430f, -30f), new Vector2(140f, 52f));
+            ui.RoundedImage(coins, UIStyle.Panel, 26f).raycastTarget = false;
+            var coinIcon = UIFactory.IconImage(UIFactory.Rect("Icon", coins, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(34f, 34f)), icons.coin, Color.white);
+            coinIcon.raycastTarget = false;
+            _coinText = ui.Label(UIFactory.Rect("Count", coins, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(54f, 0f), new Vector2(76f, 40f)),
+                "", 26, true, UIStyle.Ink, TextAnchor.MiddleLeft);
+            _coinText.raycastTarget = false;
+            coins.gameObject.SetActive(_rig != null);
 
             var status = UIFactory.Rect("Status", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-260f, -36f), new Vector2(150f, 40f));
             statusIcon = UIFactory.IconImage(UIFactory.Rect("Icon", status, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(28f, 28f)), icons.wifi, UIStyle.Good);
@@ -459,15 +558,27 @@ namespace Wonju.PaintApp.UI
 
         void BuildDrawer(Transform canvas)
         {
-            _drawer = UIFactory.Rect("DecorateDrawer", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -112f), new Vector2(320f, 640f));
+            // 높이는 오른쪽 아래 보기 버튼(아래에서 380px까지)과 겹치지 않게 잡습니다.
+            _drawer = UIFactory.Rect("DecorateDrawer", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -112f), new Vector2(320f, 576f));
             ui.RoundedImage(_drawer, UIStyle.Panel, 20f);
             _builtinTab = TextButton(UIFactory.Rect("BuiltinTab", _drawer, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(144f, 44f)), "장식", () => SetDrawerTab(false));
             _scanTab = TextButton(UIFactory.Rect("ScanTab", _drawer, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(144f, 44f)), "스캔", () => SetDrawerTab(true));
-            _drawerMessage = ui.Label(UIFactory.Rect("Message", _drawer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(300f, 44f)), "", 18, false, UIStyle.Quiet);
+            _drawerMessage = ui.Label(UIFactory.Rect("Message", _drawer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(300f, 40f)), "", 18, false, UIStyle.Quiet);
 
-            var viewport = UIFactory.Stretch("Viewport", _drawer);
-            viewport.offsetMin = new Vector2(12f, 60f);
-            viewport.offsetMax = new Vector2(-12f, -68f);
+            // 기본 장식의 분류 탭 (머리 / 몸·꼬리 / 손)
+            const float tabWidth = (296f - 2f * 4f) / 3f;
+            for (int i = 0; i < Categories.Length; i++)
+            {
+                int index = i;
+                var tab = TextButton(UIFactory.Rect("Category_" + Categories[i].label, _drawer, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(12f + i * (tabWidth + 4f), -62f), new Vector2(tabWidth, 40f)), Categories[i].label, () => SetCategory(index));
+                tab.SetNormalColors(UIStyle.Hover, UIStyle.Ink);
+                _categoryButtons.Add(tab);
+            }
+
+            var viewport = _drawerViewport = UIFactory.Stretch("Viewport", _drawer);
+            viewport.offsetMin = new Vector2(12f, 48f);
+            viewport.offsetMax = new Vector2(-12f, -112f);
             viewport.gameObject.AddComponent<Image>().color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             _drawerContent = UIFactory.Rect("Content", viewport, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(296f, 0f));
@@ -485,6 +596,22 @@ namespace Wonju.PaintApp.UI
             RebuildDrawer();
             _drawerContent.anchoredPosition = Vector2.zero;
         }
+
+        void SetCategory(int index)
+        {
+            _category = index;
+            RebuildDrawer();
+            _drawerContent.anchoredPosition = Vector2.zero;
+        }
+
+        static int CategoryOf(AccessoryDatabase.Definition definition)
+        {
+            for (int i = 0; i < Categories.Length; i++)
+                if (Array.IndexOf(Categories[i].categories, definition.category) >= 0) return i;
+            return 1; // 분류가 없으면 몸 탭
+        }
+
+        static Vector2 GridPosition(int index) => new(4f + index % 3 * GridPitchX, -index / 3 * GridPitchY);
 
         /// <summary>체형 모드에서 꾸미기 서랍 자리에 보이는 패널. 누르면 바로 캐릭터에 반영됩니다.</summary>
         void BuildBodyPanel(Transform canvas)
@@ -523,8 +650,17 @@ namespace Wonju.PaintApp.UI
                 Destroy(child.gameObject);
             }
             _drawerButtons.Clear();
+            _builtinRows.Clear();
+            _scanRows.Clear();
             _builtinTab.SetSelected(!_scanTabOpen);
             _scanTab.SetSelected(_scanTabOpen);
+            for (int i = 0; i < _categoryButtons.Count; i++)
+            {
+                _categoryButtons[i].gameObject.SetActive(!_scanTabOpen);
+                _categoryButtons[i].SetSelected(i == _category);
+            }
+            // 스캔 탭에는 분류 탭이 없어 목록을 위로 올립니다.
+            _drawerViewport.offsetMax = new Vector2(-12f, _scanTabOpen ? -68f : -112f);
 
             int index = 0;
             if (_scanTabOpen)
@@ -554,28 +690,53 @@ namespace Wonju.PaintApp.UI
                         button.Init(background, null, label, scan.Name);
                         button.Clicked += () => { if (_decorate != null) _decorate.AddScan(scan.ItemId, scan.File, scan.Name, scan.Template); };
                         _drawerButtons.Add(button);
+                        _scanRows.Add((scan.ItemId, button));
                         index++;
                     }
                 _drawerContent.sizeDelta = new Vector2(296f, Mathf.CeilToInt(index / 3f) * 124f);
             }
             else
             {
+                // 썸네일 3열 격자: 썸네일 · 이름 · 코인 가격 (달고 있으면 "착용 중")
                 if (_rig != null && _rig.Database != null)
                     foreach (var definition in _rig.Database.Items)
                     {
-                        if (definition == null) continue;
+                        if (definition == null || CategoryOf(definition) != _category) continue;
                         var entry = definition;
-                        var rect = UIFactory.Rect(entry.itemId, _drawerContent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -index * 64f), new Vector2(296f, 56f));
+                        var rect = UIFactory.Rect(entry.itemId, _drawerContent, new Vector2(0f, 1f), new Vector2(0f, 1f), GridPosition(index), new Vector2(GridCellWidth, GridCellHeight));
                         var background = ui.RoundedImage(rect, Color.clear, 12f);
-                        var icon = UIFactory.IconImage(UIFactory.Rect("Icon", rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(40f, 40f)), entry.icon, UIStyle.Ink);
-                        var label = ui.Label(UIFactory.Rect("Name", rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(64f, 0f), new Vector2(220f, 40f)), entry.displayName, 20, false, UIStyle.Ink, TextAnchor.MiddleLeft);
+                        // 썸네일(AccessoryImporter가 렌더한 컬러 이미지)은 색을 입히지 않고 그대로 보여 줍니다.
+                        var icon = UIFactory.IconImage(UIFactory.Rect("Icon", rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(50f, 50f)), entry.icon, Color.white);
+                        icon.raycastTarget = false;
+                        icon.enabled = entry.icon != null;
+                        var label = ui.Label(UIFactory.Rect("Name", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 25f), new Vector2(GridCellWidth - 4f, 20f)), entry.displayName, 15, false, UIStyle.Ink);
+                        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                        var coin = UIFactory.IconImage(UIFactory.Rect("Coin", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-15f, 5f), new Vector2(18f, 18f)), icons.coin, Color.white);
+                        coin.raycastTarget = false;
+                        var price = ui.Label(UIFactory.Rect("Price", rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 3f), new Vector2(GridCellWidth - 4f, 22f)),
+                            entry.price.ToString(), 17, true, UIStyle.Ink);
+                        price.raycastTarget = false;
                         var button = rect.gameObject.AddComponent<IconButton>();
-                        button.Init(background, icon, label, entry.displayName);
-                        button.Clicked += () => { if (_decorate != null) _decorate.AddBuiltin(entry); };
+                        button.Init(background, null, label, $"{entry.displayName} · 코인 {entry.price}개");
+                        button.Clicked += () =>
+                        {
+                            if (_decorate == null || _rig == null) return;
+                            if (!_rig.IsWorn(entry.itemId) && !_rig.CanAfford(entry))
+                            {
+                                ShowToast($"코인이 {entry.price - _rig.Coins}개 모자라요");
+                                return;
+                            }
+                            bool wasWorn = _rig.IsWorn(entry.itemId);
+                            _decorate.AddBuiltin(entry);
+                            // 꼬리·가방처럼 등 뒤에 다는 장식은 정면에서 안 보이므로, 달자마자 뒤쪽에서 비스듬히 보여 줍니다.
+                            if (!wasWorn && _rig.IsWorn(entry.itemId) && entry.defaultPosition.z < BackAccessoryDepth && orbit != null)
+                                orbit.ViewFrom(BackViewAngle);
+                        };
                         _drawerButtons.Add(button);
+                        _builtinRows.Add((entry, button, price, coin));
                         index++;
                     }
-                _drawerContent.sizeDelta = new Vector2(296f, index * 64f);
+                _drawerContent.sizeDelta = new Vector2(296f, Mathf.CeilToInt(index / 3f) * GridPitchY);
             }
             RefreshDecorations();
         }
@@ -604,7 +765,7 @@ namespace Wonju.PaintApp.UI
                     modes[i], () => _decorate.SetTransformMode(mode)));
             }
             ui.Label(UIFactory.Rect("TransformHint", _selectionBar, new Vector2(0f, 0f), new Vector2(0f, 0.5f),
-                new Vector2(476f, 106f), new Vector2(384f, 36f)), "축을 끌어 조절 · Esc 취소", 20, false, UIStyle.Quiet, TextAnchor.MiddleLeft);
+                new Vector2(476f, 106f), new Vector2(384f, 36f)), "장식을 끌어서 옮기기 · 축으로 세밀하게", 20, false, UIStyle.Quiet, TextAnchor.MiddleLeft);
             RefreshTransformMode();
             (string label, Action clicked)[] actions =
             {
@@ -660,8 +821,30 @@ namespace Wonju.PaintApp.UI
 
         void RefreshDecorations()
         {
-            bool canAdd = _rig != null && _decorate != null && _rig.CanAdd(_scanTabOpen);
-            foreach (var button in _drawerButtons) button.SetInteractable(canAdd);
+            bool ready = _rig != null && _decorate != null;
+            if (_coinText != null && _rig != null) _coinText.text = _rig.Coins.ToString();
+            // 달고 있는 장식은 눌러서 선택할 수 있고, 같은 장식을 또 달 수는 없습니다.
+            foreach (var (definition, button, price, coin) in _builtinRows)
+            {
+                bool worn = ready && _rig.IsWorn(definition.itemId);
+                bool affordable = ready && _rig.CanAfford(definition);
+                button.SetSelected(worn);
+                // 코인이 모자란 장식은 흐리게 두되 눌리게 해서 얼마나 모자란지 알려 줍니다.
+                button.SetInteractable(ready && (worn || _rig.CanAdd(false)));
+                price.text = worn ? "착용 중" : definition.price.ToString();
+                // 가격은 코인 아이콘 오른쪽, "착용 중"은 가운데
+                price.rectTransform.anchoredPosition = new Vector2(worn ? 0f : 20f, 3f);
+                price.alignment = worn ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
+                price.rectTransform.sizeDelta = new Vector2(worn ? GridCellWidth - 4f : 48f, 22f);
+                price.color = worn ? Color.white : affordable ? UIStyle.Ink : UIStyle.Bad; // 착용 중 줄은 강조색 배경
+                coin.enabled = !worn && icons.coin != null;
+            }
+            foreach (var (itemId, button) in _scanRows)
+            {
+                bool worn = ready && _rig.IsWorn(itemId);
+                button.SetSelected(worn);
+                button.SetInteractable(ready && (worn || _rig.CanAdd(true)));
+            }
             _drawerMessage.text = _rig != null && !_rig.CanAdd(false) ? "장식은 5개까지"
                 : _scanTabOpen && _rig != null && !_rig.CanAdd(true) ? "스캔은 2개까지"
                 : _scanTabOpen && (_scans == null || _scans.Items.Count == 0) ? "아직 스캔한 물건이 없어요" : "";

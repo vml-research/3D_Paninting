@@ -49,6 +49,11 @@ namespace Wonju.PaintApp
         public bool CanRedo => redo.Count > 0;
         public event Action HistoryChanged;
         public event Action TransformModeChanged;
+
+        /// <summary>이번 회차에 장식을 한 번이라도 끌어서 옮겼는지. 화면의 "끌어서 옮겨요" 안내를 끄는 데 씁니다.</summary>
+        public bool HasMovedAccessory { get; private set; }
+        /// <summary>장식을 끌거나 축을 끄는 중</summary>
+        public bool IsDragging => mode == DragMode.MovingAccessory || mode == DragMode.Transform;
         public AccessoryTransformMode TransformMode => gizmo != null ? gizmo.Mode : AccessoryTransformMode.Move;
 
         /// <summary>false면 입력을 받지 않습니다 (색칠 모드, 창이 열려 있을 때).</summary>
@@ -96,6 +101,9 @@ namespace Wonju.PaintApp
             gizmo.Visible = true;
             gizmo.SetPointer(screen);
             bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            // 마우스가 올라간 장식을 옅게 강조해 "잡을 수 있다"는 것을 보여 줍니다.
+            outline.Hovered = mode == DragMode.None && !overUI && !gizmo.IsHovering && !(orbit != null && orbit.IsDragging)
+                ? rig.Pick(viewCamera.ScreenPointToRay(screen), out _) : null;
 
             if (press.WasPressedThisFrame() && mode == DragMode.None && !overUI && !(orbit != null && orbit.IsDragging))
             {
@@ -165,7 +173,11 @@ namespace Wonju.PaintApp
             switch (mode)
             {
                 case DragMode.Transform:
-                    if (gizmo.End(false)) Record(beforeDrag);
+                    if (gizmo.End(false))
+                    {
+                        Record(beforeDrag);
+                        HasMovedAccessory = true;
+                    }
                     if (orbit != null) orbit.InputBlocked = false;
                     break;
                 case DragMode.Pending:
@@ -177,6 +189,7 @@ namespace Wonju.PaintApp
                     {
                         Record(beforeDrag);
                         rig.CommitMove(rig.Selected);
+                        HasMovedAccessory = true;
                     }
                     else
                     {
@@ -198,7 +211,11 @@ namespace Wonju.PaintApp
             if (gizmo != null && gizmo.IsDragging) gizmo.End(true);
             if (mode == DragMode.Transform && orbit != null) orbit.InputBlocked = false;
             if (mode == DragMode.MovingAccessory && beforeDrag != null) rig.Restore(beforeDrag);
-            if (outline != null) outline.Invalid = false;
+            if (outline != null)
+            {
+                outline.Invalid = false;
+                outline.Hovered = null;
+            }
             mode = DragMode.None;
             pressed = null;
             beforeDrag = null;
@@ -239,15 +256,21 @@ namespace Wonju.PaintApp
 
         // ───────────────────────── 패널·서랍에서 부르는 동작 (모두 되돌리기 기록) ─────────────────────────
 
+        /// <summary>이미 달고 있는 장식이면 새로 달지 않고 그 장식을 선택합니다.</summary>
         public void AddBuiltin(Wonju.CharacterShared.AccessoryDatabase.Definition definition)
         {
-            if (!rig.CanAdd(false)) return;
+            if (definition == null) return;
+            var worn = rig.FindWorn(definition.itemId);
+            if (worn != null) { rig.Select(worn); return; }
+            if (!rig.CanAddBuiltin(definition)) return;
             var before = rig.Snapshot();
             if (rig.AddBuiltin(definition) != null) Record(before);
         }
 
         public void AddScan(string itemId, string file, string name, GameObject template)
         {
+            var worn = rig.FindWorn(itemId);
+            if (worn != null) { rig.Select(worn); return; }
             if (!rig.CanAdd(true)) return;
             var before = rig.Snapshot();
             if (rig.AddScan(itemId, file, name, template) != null) Record(before);
@@ -282,6 +305,7 @@ namespace Wonju.PaintApp
         {
             CancelDrag();
             rig.Clear();
+            HasMovedAccessory = false;
             undo.Clear();
             redo.Clear();
             HistoryChanged?.Invoke();

@@ -27,12 +27,36 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
 
 ## 장식 조절
 
+- **장식 목록**: 썸네일 3열 격자이며 분류 탭(머리 / 몸·꼬리 / 손)으로 나뉩니다. 분류는 `AccessoryDatabase`의 `category`이고 날개는 몸·꼬리 탭에 들어갑니다. 꼬리·가방처럼 등 뒤에 다는 장식을 달면 카메라가 뒤쪽으로 돌아가 바로 보입니다.
+- **코인**: 회차마다 100개를 받고(위쪽 코인 표시), 기본 장식을 달면 가격만큼 씁니다. 장식을 빼거나 되돌리면 돌려받고, 스캔 장식은 무료입니다.
+  - 가격은 `AccessoryDatabase`의 `price`에서 장식마다 정합니다. 날개 > 머리 > 몸·꼬리·손 순서여야 합니다 (`AccessoryImportTests`가 검사). 새로 가져온 장식은 분류별 기본값(날개 50, 머리 20, 몸·꼬리 15, 손 10)으로 시작하며, 다시 가져와도 고친 가격은 그대로입니다.
+  - 받는 코인 수는 `AccessoryRig`의 `startingCoins`입니다.
+- 같은 장식은 하나만 달 수 있습니다. 목록에서 달고 있는 장식(“착용 중”)을 누르면 그 장식이 선택됩니다. 코인이 모자란 장식은 가격이 빨갛게 보이고, 누르면 몇 개 모자란지 알려 줍니다.
+- 손 장식은 오른손에 먼저 들고, 오른손이 차 있으면 빈 왼손에 듭니다.
+- 장식을 달면 그 옆에 "꾹 누른 채 끌면 옮겨져요" 말풍선이 뜹니다. 회차마다 장식을 한 번 옮기면 사라집니다. 마우스를 올린 장식에는 옅은 파란 테두리가 생겨 잡을 수 있다는 것을 보여 줍니다.
 - **꾸미기**에서 장식을 선택하면 이동 화살표가 나타납니다. 빨강 X·초록 Y·파랑 Z 축을 끌어 이동합니다. 시선과 나란한 축은 카메라를 돌려 조절합니다.
 - **이동 (W) / 회전 (E) / 크기 (R)** 버튼 또는 단축키로 전환합니다. 고리를 끌어 회전하고, 가운데 흰 사각형을 오른쪽·위로 끌면 커집니다. 크기는 처음 달았을 때의 0.5~2배입니다.
 - 축은 캐릭터 기준이며, 축 이동은 달린 본을 유지합니다. 다른 본에 달려면 장식 몸체를 캐릭터 표면으로 끈 뒤 축으로 세밀하게 조절합니다.
 - **붙일 부위**의 머리·몸통·허리·왼손·오른손으로 따라갈 부위를 직접 지정할 수 있습니다. 현재 부위를 강조하고, 장식이 허용하지 않는 부위는 누를 수 없습니다. 보이는 위치·방향은 유지됩니다. 머리 위로 옮긴 토끼가 팔을 따라가면 **머리**를 선택한 뒤 보내세요.
 - 끄는 중 **Esc**는 취소, **Ctrl+Z / Ctrl+Y**는 되돌리기·다시하기입니다. 드래그 한 번은 기록 한 단계이며, 기존 회전·크기·처음 자리 버튼도 사용할 수 있습니다.
 - 기즈모를 끄는 동안 카메라는 멈춥니다. 색칠 모드·완료 창·미선택 상태에서는 기즈모가 숨겨집니다.
+
+## 장식 만들기 (Blender)
+
+장식은 `Art/Accessories/accessories.blend`에서 만들고 스크립트로 Unity에 가져옵니다. Blender 5.2 기준이며 `blender`는 설치 경로의 `blender.exe`입니다.
+
+1. 기준 파일 만들기(한 번, 캐릭터가 바뀌면 다시): `blender -b --factory-startup --python Art/Accessories/build_reference.py`
+   - `Reference`에 캐릭터(선택 잠금), `AttachPoints`에 붙는 자리(`Attach_Head` 등), 팔레트 재질이 들어갑니다. 장식은 건드리지 않습니다.
+2. 장식 만들기: `Accessories` 컬렉션에 메시 오브젝트 하나 = 장식 하나.
+   - 오브젝트 이름이 `itemId`(영문 소문자·숫자·`_`), 원점은 캐릭터에 닿는 지점, 크기 1(적용).
+   - 사용자 속성: `wonju_name`(목록 이름), `wonju_bones`(붙일 본, 쉼표로), `wonju_category`(head·body·tail·wings·hand).
+   - 재질은 팔레트(Red·Cream·Dark·Gold·Blue·Purple·Yellow·Pink·Brown·Orange·Green)만. 면 수 예산: 머리 800, 몸·꼬리·손 1200, 날개 2000. 가장 긴 변 0.5 m 이하.
+   - 간단한 모양은 초안 스크립트로 만들 수 있습니다: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/drafts.py -- cat_ears_01` (있는 장식은 건너뜀, 다시 만들려면 `--force`)
+3. 내보내기: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/export_accessories.py` → `Runtime/Accessories/Models/`에 FBX와 `accessories.json`. 규격을 어긴 장식이 있으면 이유를 보여 주고 실패합니다.
+4. Unity에서 **Tools > Character > Import Accessories (Blender)**: 축·좌우·면 수·재질을 다시 검사하고 프리팹, DB 항목(처음 자리 포함), 썸네일, `Contract/item_ids.json`을 만듭니다.
+5. 새 `itemId`는 `Contract/samples/expected.json`의 `knownItems`와 `Contract/CONTRACT.md` 표에 추가하고, 테스트(`AccessoryImportTests`)를 돌린 뒤 VR 앱에서 머리·몸에 맞게 붙는지 확인합니다.
+
+썸네일만 다시 만들려면 **Tools > Character > Render Accessory Icons**.
 
 ## 실제 베이스 캐릭터로 바꾸기
 
@@ -52,7 +76,9 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
 왼쪽 막대의 **체형** 모드에서 체형 1~5를 고릅니다 (체형 3이 기본, 1로 갈수록 가늘고 5로 갈수록 두툼함). 몸에 대한 평가로 들리지 않도록 번호로만 부릅니다. 보내기 JSON의 `body.build`(-1~1)로 VR 앱에 전달됩니다 ([규약](Contract/CONTRACT.md)).
 
 - 캐릭터 메시에 블렌드셰이프 `Slim`·`Chubby` 두 개를 넣고, 두 앱 모두 `CharacterBody.Apply(renderer, build)`로 적용합니다.
-- 셰이프는 관절 위치·UV를 바꾸지 않습니다. 그래서 그림, 부위 마스크, 장식 자리, VR 애니메이션은 체형과 상관없이 그대로 맞습니다. 머리도 고정이라 모자·안경이 뜨거나 묻히지 않습니다.
+- 셰이프는 관절 위치·UV를 바꾸지 않습니다. 그래서 그림, 부위 마스크, VR 애니메이션은 체형과 상관없이 그대로 맞습니다. 머리도 고정이라 모자·안경이 뜨거나 묻히지 않습니다.
+- 몸통(엉덩이·가슴)에 단 장식은 체형을 바꾸면 표면을 따라 옮겨집니다. 체형 5에서는 엉덩이 뒤 표면이 약 5.5 cm 밀려나서, 그대로 두면 꼬리·가방이 몸에 묻히기 때문입니다 (`AccessoryRig.FitToBuild`, 비율은 `ChubbySpread`·`SlimSpread`). 보내는 `pos`는 옮긴 값이라 VR 앱은 바꿀 것이 없습니다. 셰이프를 다시 구우면 `AccessoryBodyFitTests`로 비율이 아직 맞는지 확인하세요.
+- 목도리처럼 원점이 몸통 축 위에 있는 장식은 옮겨지지 않으므로 체형 5의 목에 맞게 넉넉히 만듭니다.
 - **Bake Body Shapes**는 FBX에 `Slim`·`Chubby` 셰이프가 있으면 그대로 쓰고, 없으면 본 축에서 바깥으로 밀어 계산합니다. 모양을 직접 다듬으려면 Blender에서 같은 이름의 Shape Key를 만들어 FBX로 내보낸 뒤 메뉴를 다시 실행합니다. 계산값의 부위별 세기는 `CharacterBodyBaker.Gain`에서 조절합니다.
 - 체형을 바꾸면 칠하기 판정 메시도 다시 구우므로, 바꾼 뒤에도 칠하던 그림은 그대로이고 바로 이어 칠할 수 있습니다.
 
