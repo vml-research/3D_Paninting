@@ -26,8 +26,9 @@ API (규약)
     GET  /photos/{n}                 번호 n의 사진 페이지 (휴대폰용) / {n}.zip 모두 받기 / file/{이름} 사진 한 장
     GET  /photos/cards               A4 인쇄용 QR 카드 (?from=1&to=20, Wi-Fi는 EVENT_WIFI_SSID·EVENT_WIFI_PASSWORD)
     GET  /download                   학생 PC용 색칠 앱 받기 페이지
-    GET  /api/paintapp               색칠 앱 빌드 정보 (available, sizeMB, builtAt)
+    GET  /api/paintapp               색칠 앱 빌드 정보 (available, version, sizeMB, builtAt)
     GET  /download/PaintApp_{n}.zip  PC 번호 n용 색칠 앱 (config.json에 serverUrl·studentId가 들어 있음)
+    GET  /download/PaintApp_base.zip 자동 업데이트용 공용 색칠 앱 (PC별 파일 없음, version.txt = /api/paintapp version)
     GET  /api/gameclient             게임(데스크톱 클라이언트) 빌드 정보 (available, sizeMB, builtAt)
     GET  /download/GameClient_{n}.zip  PC 번호 n용 게임 (게임_시작.bat에 서버 주소·-characterId n)
 
@@ -475,6 +476,14 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     @app.get("/api/paintapp")
     def paintapp_info():
         return paintapp.info()
+
+    # 자동 업데이트: 학생 PC의 색칠앱_시작.bat가 version이 바뀌면 받는다. PaintApp_{pc_id}.zip보다 먼저 등록해야 한다.
+    @app.get("/download/PaintApp_base.zip")
+    async def paintapp_base_zip():
+        path = await run_in_threadpool(paintapp.base_zip)
+        if path is None:
+            raise HTTPException(404, "색칠 앱 빌드가 없습니다.")
+        return FileResponse(path, media_type="application/zip", filename="PaintApp_base.zip")
 
     @app.get("/download/PaintApp_{pc_id}.zip")
     async def paintapp_zip(pc_id: int, request: Request):

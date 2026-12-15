@@ -19,7 +19,7 @@
 - 데이터는 `Server/data/`에 저장됩니다(`--data-dir`로 변경). 코인(장식 예산)은 `data/points.json`(PC 번호별 `earned`)입니다. 행사를 새로 시작하려면 서버를 끄고 이 폴더를 지웁니다.
 - 운영자 폰·iPad는 `http://<운영 PC IP>:8081/scan`에서 장식 이름(1~12자)과 사진을 보내고 후보를 고릅니다. 직접 스캔한 파일은 접힌 "GLB 파일로 올리기"로 보낼 수 있습니다. 모든 학생이 쓰는 공유 라이브러리에 등록됩니다 (홈 화면에 추가해 두면 편함).
 - 스캔을 지울 때는 **서버 PC**에서 `http://127.0.0.1:8081/scan`을 엽니다. 목록의 [지우기]로 GLB·썸네일을 함께 지웁니다. 다른 기기에서는 삭제할 수 없습니다. 등록된 스캔과 대기·생성·변환·후보 선택 대기는 합쳐 최대 40개이며, 가득 차면 안 쓰는 스캔을 지운 뒤 보냅니다.
-- 학생 PC 색칠 앱 설치: 운영 PC에서 `Tools/Build/Paint App (Windows)`로 `Builds/PaintApp`을 만든 뒤(`--paintapp-dir`로 변경), 학생 PC 브라우저로 `http://<운영 PC IP>:8081/download`를 열고 PC 번호를 누릅니다. 받은 zip의 `config.json`에 그 번호와 접속한 서버 주소가 들어 있어 압축만 풀고 실행하면 됩니다. zip은 `data/dist/`에 캐시되고 빌드가 바뀌면 다시 만듭니다 (첫 요청은 압축하느라 수십 초 걸릴 수 있음).
+- 학생 PC 색칠 앱 설치: 운영 PC에서 `Tools/Build/Paint App (Windows)`로 `Builds/PaintApp`을 만든 뒤(`--paintapp-dir`로 변경), 학생 PC 브라우저로 `http://<운영 PC IP>:8081/download`를 열고 PC 번호를 누릅니다. 받은 zip의 `config.json`에 그 번호와 접속한 서버 주소가 들어 있어 압축만 풀고 실행하면 됩니다. zip은 `data/dist/`에 캐시되고 빌드가 바뀌면 다시 만듭니다 (첫 요청은 압축하느라 수십 초 걸릴 수 있음). 자동 업데이트: 학생은 `PaintApp\색칠앱_시작.bat`으로 켭니다. bat가 `update.ps1`로 `/api/paintapp`의 `version`(빌드 파일 크기·수정 시각 해시)과 내 `version.txt`를 비교해 다르면 `/download/PaintApp_base.zip`을 받아 덮어쓴 뒤 `PaintApp.exe`를 실행합니다. `config.json`·`Backups`는 base에 없어 남고, 서버가 꺼져 있거나 실패하면 지금 버전으로 실행합니다(약 5초 지연). 새 빌드에서 사라진 파일은 지우지 않습니다. 이 기능이 없던 예전 zip을 쓰는 PC는 한 번 다시 받아야 합니다.
 
 ## API
 
@@ -50,8 +50,9 @@
 | GET | `/photos/{n}` · `/photos/{n}.zip` · `/photos/file/{이름}` | 번호 n(1~99) 사진 페이지(휴대폰용, 최신 먼저, 없으면 "아직 사진이 없어요") / 모두 받기 zip / 사진 한 장(저장 이름 규칙에 맞는 것만, 아니면 404) |
 | GET | `/photos/cards?from=1&to=20` | A4 인쇄용 카드(한 장에 4장): ① Wi-Fi QR(`EVENT_WIFI_SSID`·`EVENT_WIFI_PASSWORD`, 없으면 "설정 안 됨") ② 사진 페이지 QR. 127.0.0.1로 열면 주소는 `EVENT_PUBLIC_HOST`(예 `192.168.50.100:8081`) → 없으면 LAN IP. QR은 `segno`(없으면 이 페이지만 503 → `uv sync`) |
 | GET | `/download` | 학생 PC용 색칠 앱·게임(PC) 받기 페이지 (PC 번호 버튼) |
-| GET | `/api/paintapp` | 색칠 앱 빌드 정보: `available`, `sizeMB`, `builtAt` |
-| GET | `/download/PaintApp_{n}.zip` | PC 번호 n(1~99)용 색칠 앱. `config.json`의 `studentId`=n, `serverUrl`=요청한 주소. 빌드가 없으면 404 |
+| GET | `/api/paintapp` | 색칠 앱 빌드 정보: `available`, `version`(자동 업데이트 비교용), `sizeMB`, `builtAt` |
+| GET | `/download/PaintApp_{n}.zip` | PC 번호 n(1~99)용 색칠 앱. `config.json`의 `studentId`=n, `serverUrl`=요청한 주소, 자동 업데이트용 `색칠앱_시작.bat`·`update.ps1`·`version.txt`. 빌드가 없으면 404 |
+| GET | `/download/PaintApp_base.zip` | 자동 업데이트용 공용 색칠 앱(`config.json`·bat·ps1 없음, `version.txt` = `/api/paintapp`의 `version`). 빌드가 없으면 404 |
 | GET | `/api/gameclient` | 게임(VR 앱 데스크톱 클라이언트) 빌드 정보 (`available`, `sizeMB`, `builtAt`) |
 | GET | `/download/GameClient_{n}.zip` | 지시서 022: PC 번호 n용 게임. 빌드 폴더 기본 `../../PaintWorld/Builds/WindowsClient`(`--gameclient-dir`), zip 안 `PaintWorldGame/게임_시작.bat` = `-client -serverIp {요청한 호스트} -httpPort {포트} -characterId n` 창 모드 1600×900. 빌드 폴더의 `.bat`·`.log`·`*_DoNotShip`은 빼고, 캐시 `data/dist_game/`. 빌드가 없으면 404 |
 

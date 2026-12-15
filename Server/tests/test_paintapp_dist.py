@@ -54,6 +54,35 @@ def test_rebuild_after_change(tmp_path, build):
         assert z.read("PaintApp/PaintApp_Data/level0") == b"new data!"
 
 
+def test_auto_update_files(tmp_path, build):
+    client = client_for(tmp_path, build)
+    version = client.get("/api/paintapp").json()["version"]
+    read_zip(client.get("/download/PaintApp_3.zip").content, tmp_path)
+    with zipfile.ZipFile(tmp_path / "got.zip") as z:
+        assert z.read("PaintApp/version.txt").decode() == version
+        bat = z.read("PaintApp/색칠앱_시작.bat").decode()
+        ps1 = z.read("PaintApp/update.ps1")
+    assert bat.isascii() and "update.ps1" in bat and "PaintApp.exe" in bat
+    assert ps1.startswith("\ufeff".encode()) and b"/download/PaintApp_base.zip" in ps1  # PowerShell 5.1은 BOM이 있어야 UTF-8로 읽음
+
+    base = client.get("/download/PaintApp_base.zip")
+    assert base.status_code == 200
+    path = tmp_path / "base.zip"
+    path.write_bytes(base.content)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        assert z.read("PaintApp/version.txt").decode() == version
+    assert "PaintApp/PaintApp.exe" in names
+    assert not any(n.endswith(("config.json", ".bat", ".ps1")) or "Backups" in n for n in names)  # 학생 PC 설정·백업을 덮지 않는다
+
+    (build / "PaintApp_Data" / "level0").write_bytes(b"new data!")
+    assert client.get("/api/paintapp").json()["version"] != version
+
+
+def test_base_zip_no_build(tmp_path):
+    assert client_for(tmp_path, tmp_path / "missing").get("/download/PaintApp_base.zip").status_code == 404
+
+
 @pytest.mark.parametrize("pc", [0, 100, -1])
 def test_bad_id(tmp_path, build, pc):
     assert client_for(tmp_path, build).get(f"/download/PaintApp_{pc}.zip").status_code == 400
