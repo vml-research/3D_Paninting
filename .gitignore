@@ -48,3 +48,6 @@ Thumbs.db
 # 색칠 앱 PC별 설정과 업로드 백업 (config.example.json을 복사해 사용)
 /config.json
 /Backups/
+
+# Blender 자동 백업
+*.blend1

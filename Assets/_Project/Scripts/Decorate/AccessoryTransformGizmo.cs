@@ -32,6 +32,8 @@ namespace Wonju.PaintApp
         public AccessoryTransformMode Mode { get; set; }
         public bool Visible { get; set; }
         public bool IsDragging => _dragged != null;
+        /// <summary>마우스가 축·핸들 위에 있는지 (보일 때만)</summary>
+        public bool IsHovering => Visible && _rig != null && _rig.Selected != null && Pick(_pointer) >= 0;
 
         public void Initialize(AccessoryRig rig, Camera camera)
         {

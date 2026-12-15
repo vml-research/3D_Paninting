@@ -28,7 +28,7 @@ Shader "Hidden/Wonju/Dilate"
             TEXTURE2D(_MaskTex);
             float4 _MainTex_TexelSize;
             int _Radius;
-            float _HighlightPart;   // 0이면 강조 없음
+            float _HighlightBits;   // 강조할 부위 묶음 (CharacterParts.FillGroupBits), 0이면 강조 없음
             float _MaskValueStep;
 
             struct Attributes
@@ -63,11 +63,12 @@ Shader "Hidden/Wonju/Dilate"
 
             half4 Highlight(half4 color, float2 uv)
             {
-                if (_HighlightPart < 0.5) return color;
+                if (_HighlightBits < 0.5) return color;
                 float id = round(SAMPLE_TEXTURE2D_LOD(_MaskTex, sampler_PointClamp, uv, 0).r * 255.0 / _MaskValueStep);
                 // 흰 부위에서도 보이도록 밝게 하는 대신 강조색(UI 파랑, 선형 값)을 섞습니다.
                 const half3 accent = half3(0.028h, 0.159h, 0.846h);
-                return abs(id - _HighlightPart) < 0.5 ? half4(lerp(color.rgb, accent, 0.3h), color.a) : color;
+                bool inGroup = id > 0.5 && fmod(floor(_HighlightBits / exp2(id)), 2.0) > 0.5;
+                return inGroup ? half4(lerp(color.rgb, accent, 0.3h), color.a) : color;
             }
 
             half4 Dilated(float2 uv0)

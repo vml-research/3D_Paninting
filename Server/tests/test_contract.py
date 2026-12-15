@@ -21,6 +21,7 @@ def test_samples_match_expected(case):
 
     assert [a["itemId"] for a in result.data["accessories"]] == case["kept"]
     assert [{"code": i.code, "index": i.index} for i in result.issues] == case["issues"]
+    assert result.data["body"] == {"build": case["build"]}
 
 
 @pytest.mark.parametrize("case", EXPECTED["cases"], ids=lambda c: c["file"])
@@ -30,6 +31,7 @@ def test_sanitized_output_is_clean(case):
     twice = sanitize(once.data, KNOWN_ITEMS.__contains__, KNOWN_BONES.__contains__)
     assert [i for i in twice.issues if i.index >= 0] == []
     assert twice.data["accessories"] == once.data["accessories"]
+    assert twice.data["body"] == once.data["body"]
 
 
 def test_source_defaults_to_builtin():
@@ -52,3 +54,26 @@ def test_item_ids_export_matches_samples():
     assert set(export["bones"]) == KNOWN_BONES
     for item in export["items"]:
         assert item["allowedBones"] and set(item["allowedBones"]) <= KNOWN_BONES
+
+
+def test_body_defaults_to_normal_when_omitted():
+    data = {"id": 3, "name": "a", "texture": "3.png", "accessories": []}
+    result = sanitize(data, KNOWN_ITEMS.__contains__, KNOWN_BONES.__contains__)
+    assert result.issues == []
+    assert result.data["body"] == {"build": 0.0}
+
+
+@pytest.mark.parametrize("body", [{"build": -1.5}, {"build": "0.5"}, {"build": True}, {"build": float("nan")}, "chubby", [0.5]])
+def test_bad_body_falls_back_to_normal(body):
+    data = {"id": 3, "name": "a", "texture": "3.png", "accessories": [], "body": body}
+    result = sanitize(data, KNOWN_ITEMS.__contains__, KNOWN_BONES.__contains__)
+    assert [i.code for i in result.issues] == ["BadBody"]
+    assert result.data["body"] == {"build": 0.0}
+
+
+@pytest.mark.parametrize("build", [-1, -0.5, 0, 1.0])
+def test_body_build_range_is_inclusive(build):
+    data = {"id": 3, "name": "a", "texture": "3.png", "accessories": [], "body": {"build": build}}
+    result = sanitize(data, KNOWN_ITEMS.__contains__, KNOWN_BONES.__contains__)
+    assert result.issues == []
+    assert result.data["body"] == {"build": float(build)}

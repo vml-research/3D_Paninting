@@ -50,6 +50,22 @@
             "price": 30
         },
         {
+            "itemId": "cat_ears_01",
+            "displayName": "고양이 귀",
+            "allowedBones": [
+                "Head"
+            ],
+            "price": 20
+        },
+        {
+            "itemId": "dog_ears_01",
+            "displayName": "강아지 귀",
+            "allowedBones": [
+                "Head"
+            ],
+            "price": 20
+        },
+        {
             "itemId": "bunny_ears_01",
             "displayName": "토끼 귀",
             "allowedBones": [
@@ -66,37 +82,28 @@
             "price": 20
         },
         {
+            "itemId": "santa_hat_01",
+            "displayName": "산타 모자",
+            "allowedBones": [
+                "Head"
+            ],
+            "price": 25
+        },
+        {
+            "itemId": "reindeer_antlers_01",
+            "displayName": "루돌프",
+            "allowedBones": [
+                "Head"
+            ],
+            "price": 25
+        },
+        {
             "itemId": "halo_01",
-            "displayName": "천사 링",
+            "displayName": "천사 고리",
             "allowedBones": [
                 "Head"
             ],
             "price": 30
-        },
-        {
-            "itemId": "wings_01",
-            "displayName": "날개",
-            "allowedBones": [
-                "Chest"
-            ],
-            "price": 50
-        },
-        {
-            "itemId": "water_gun_01",
-            "displayName": "물총",
-            "allowedBones": [
-                "Right_Hand_Socket",
-                "Left_Hand_Socket"
-            ],
-            "price": 30
-        },
-        {
-            "itemId": "cat_ears_01",
-            "displayName": "고양이 귀",
-            "allowedBones": [
-                "Head"
-            ],
-            "price": 20
         },
         {
             "itemId": "devil_horns_01",
@@ -123,13 +130,88 @@
             "price": 30
         },
         {
-            "itemId": "sword_01",
-            "displayName": "검",
+            "itemId": "dog_tail_01",
+            "displayName": "강아지 꼬리",
+            "allowedBones": [
+                "Hips"
+            ],
+            "price": 15
+        },
+        {
+            "itemId": "fox_tail_01",
+            "displayName": "여우 꼬리",
+            "allowedBones": [
+                "Hips"
+            ],
+            "price": 15
+        },
+        {
+            "itemId": "scarf_01",
+            "displayName": "목도리",
+            "allowedBones": [
+                "Chest"
+            ],
+            "price": 15
+        },
+        {
+            "itemId": "balloon_01",
+            "displayName": "풍선",
             "allowedBones": [
                 "Right_Hand_Socket",
                 "Left_Hand_Socket"
             ],
-            "price": 40
+            "price": 10
+        },
+        {
+            "itemId": "candy_cane_01",
+            "displayName": "사탕 지팡이",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ],
+            "price": 10
+        },
+        {
+            "itemId": "flower_01",
+            "displayName": "꽃",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ],
+            "price": 10
+        },
+        {
+            "itemId": "ice_cream_01",
+            "displayName": "아이스크림",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ],
+            "price": 10
+        },
+        {
+            "itemId": "angel_wings_01",
+            "displayName": "천사 날개",
+            "allowedBones": [
+                "Chest"
+            ],
+            "price": 50
+        },
+        {
+            "itemId": "butterfly_wings_01",
+            "displayName": "나비 날개",
+            "allowedBones": [
+                "Chest"
+            ],
+            "price": 50
+        },
+        {
+            "itemId": "devil_wings_01",
+            "displayName": "악마 날개",
+            "allowedBones": [
+                "Chest"
+            ],
+            "price": 50
         },
         {
             "itemId": "staff_01",
@@ -139,6 +221,32 @@
                 "Left_Hand_Socket"
             ],
             "price": 40
+        },
+        {
+            "itemId": "sword_01",
+            "displayName": "검",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ],
+            "price": 40
+        },
+        {
+            "itemId": "water_gun_01",
+            "displayName": "물총",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ],
+            "price": 30
+        },
+        {
+            "itemId": "wings_01",
+            "displayName": "날개",
+            "allowedBones": [
+                "Chest"
+            ],
+            "price": 50
         }
     ],
     "scanPrice": 50,

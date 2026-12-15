@@ -65,7 +65,7 @@ namespace Wonju.Tests
         public void EveryItemHasPrice()
         {
             foreach (var d in Db.Items)
-                Assert.Greater(d.price, 0, $"{d.itemId}: 가격 없음 (AccessoryPlaceholderBuilder.Prices)");
+                Assert.Greater(d.price, 0, $"{d.itemId}: 가격 없음 (AccessoryPrices)");
             Assert.AreEqual(50, Db.PriceOf(new AccessoryEntry { itemId = "x", source = AccessoryEntry.SourceScan }));
             Assert.AreEqual(50, Db.Find("wings_01").price);
             Assert.AreEqual(10, Db.Find("glasses_01").price);

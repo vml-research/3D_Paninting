@@ -19,6 +19,7 @@ namespace Wonju.PaintApp
         [SerializeField] private ScanLibrary _scans;
         [SerializeField] private AccessoryRig _rig;
         [SerializeField] private DecorateController _decorate;
+        [SerializeField] private BodyShaper _body;
 
         readonly InputAction resetKey = new("ResetRound", InputActionType.Button, "<Keyboard>/r");
         readonly InputAction quitKey = new("Quit", InputActionType.Button, "<Keyboard>/q");
@@ -69,11 +70,11 @@ namespace Wonju.PaintApp
             ui.SubmitRequested += Submit;
             status.Changed += connected => ui.SetConnection(connected);
             StartCoroutine(status.Poll());
-            // 장식 포인트 (지시서 026): VR에서 번 포인트가 오르면 알려 준다. 회차 초기화(Ctrl+Shift+R)는 포인트를 건드리지 않는다.
+            // 코인 (지시서 026): VR에서 번 코인이 오르면 알려 준다. 회차 초기화(Ctrl+Shift+R)는 코인을 건드리지 않는다.
             points.BudgetChanged += gained =>
             {
                 if (_rig != null) _rig.Budget = points.Budget;
-                if (gained > 0) ui.ShowToast($"+{gained} 포인트!");
+                if (gained > 0) ui.ShowToast($"코인 +{gained}!");
             };
             StartCoroutine(points.Poll());
         }
@@ -92,6 +93,7 @@ namespace Wonju.PaintApp
             if (uploading) return;
             controller.ResetSession();
             if (_decorate != null) _decorate.ResetSession();
+            if (_body != null) _body.ResetSession();
             tools.ResetToDefaults();
             orbit.ResetView();
             ui.ResetRound();
@@ -133,7 +135,7 @@ namespace Wonju.PaintApp
             }));
         }
 
-        /// <summary>규약 JSON(Contract/CONTRACT.md). 별명을 비우면 "7번"처럼 번호로, 장식은 씬의 AccessoryRig에서 가져옵니다.</summary>
+        /// <summary>규약 JSON(Contract/CONTRACT.md). 별명을 비우면 "7번"처럼 번호로, 장식은 씬의 AccessoryRig, 체형은 BodyShaper에서 가져옵니다.</summary>
         CharacterData BuildCharacter(string nickName)
         {
             int id = config.Id;
@@ -142,6 +144,7 @@ namespace Wonju.PaintApp
                 id = id,
                 name = string.IsNullOrEmpty(nickName) ? $"{id}번" : nickName,
                 texture = CharacterData.TextureFileName(id),
+                body = new BodyData { build = _body != null ? (float)System.Math.Round(_body.Build, 2) : 0f },
             };
 
             var rig = FindAnyObjectByType<AccessoryRig>();

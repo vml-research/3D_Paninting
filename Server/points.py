@@ -1,4 +1,4 @@
-"""장식 포인트 (지시서 026): PC 번호(= 캐릭터 id)별로 경기장에서 번 포인트를 data/points.json에 모읍니다.
+"""코인 (지시서 026): PC 번호(= 캐릭터 id)별로 경기장에서 번 코인을 data/points.json에 모읍니다.
 
 예산 = item_ids.json의 basePoints + earned. 적립·초기화는 서버 PC(게임 서버)만 합니다 (main.py에서 검사).
 """

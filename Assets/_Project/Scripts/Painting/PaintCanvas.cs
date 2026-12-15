@@ -19,14 +19,16 @@ namespace Wonju.PaintApp
         static readonly int BrushRadiusId = Shader.PropertyToID("_BrushRadius");
         static readonly int BrushHardnessId = Shader.PropertyToID("_BrushHardness");
         static readonly int EraseModeId = Shader.PropertyToID("_EraseMode");
+        static readonly int ClipBitsId = Shader.PropertyToID("_ClipBits");
         static readonly int BaseTexId = Shader.PropertyToID("_BaseTex");
         static readonly int FillColorId = Shader.PropertyToID("_FillColor");
-        static readonly int PartIdId = Shader.PropertyToID("_PartId");
+        static readonly int PartBitsId = Shader.PropertyToID("_PartBits");
         static readonly int PartMaskId = Shader.PropertyToID("_PartMask");
+        static readonly int PartMaskTexelSizeId = Shader.PropertyToID("_PartMask_TexelSize");
         static readonly int MaskValueStepId = Shader.PropertyToID("_MaskValueStep");
         static readonly int CoverageTexId = Shader.PropertyToID("_CoverageTex");
         static readonly int MaskTexId = Shader.PropertyToID("_MaskTex");
-        static readonly int HighlightPartId = Shader.PropertyToID("_HighlightPart");
+        static readonly int HighlightBitsId = Shader.PropertyToID("_HighlightBits");
         static readonly int RadiusId = Shader.PropertyToID("_Radius");
         static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
 
@@ -89,6 +91,8 @@ namespace Wonju.PaintApp
             dilateMaterial = new Material(dilateShader) { hideFlags = HideFlags.HideAndDontSave };
             brushMaterial.SetFloat(MaskValueStepId, CharacterParts.MaskValueStep);
             brushMaterial.SetTexture(PartMaskId, partMask);
+            if (partMask != null)
+                brushMaterial.SetVector(PartMaskTexelSizeId, new Vector4(1f / partMask.width, 1f / partMask.height, partMask.width, partMask.height));
             dilateMaterial.SetFloat(MaskValueStepId, CharacterParts.MaskValueStep);
             dilateMaterial.SetTexture(MaskTexId, partMask);
             commands = new CommandBuffer { name = "PaintCanvas" };
@@ -106,6 +110,15 @@ namespace Wonju.PaintApp
             target.GetPropertyBlock(properties);
             properties.SetTexture(BaseMapId, display);
             target.SetPropertyBlock(properties);
+        }
+
+        /// <summary>체형(블렌드셰이프)이 바뀐 뒤 칠하기·충돌 판정용 메쉬를 다시 굽습니다. UV는 같으므로 그림은 그대로입니다.</summary>
+        public void RefreshMesh()
+        {
+            if (bakedMesh == null) return;
+            target.BakeMesh(bakedMesh, false);
+            meshCollider.sharedMesh = null; // 같은 메쉬를 다시 넣어야 충돌 모양이 갱신됩니다
+            meshCollider.sharedMesh = bakedMesh;
         }
 
         void OnDestroy()
@@ -128,7 +141,7 @@ namespace Wonju.PaintApp
             dirty = false;
             dilateMaterial.SetTexture(CoverageTexId, coverage);
             dilateMaterial.SetInt(RadiusId, dilatePixels);
-            dilateMaterial.SetFloat(HighlightPartId, (float)highlightPart);
+            dilateMaterial.SetFloat(HighlightBitsId, CharacterParts.FillGroupBits(highlightPart));
             Graphics.Blit(canvas, display, dilateMaterial, 0);
         }
 
@@ -139,20 +152,23 @@ namespace Wonju.PaintApp
             dirty = true;
         }
 
-        /// <summary>월드 좌표 두 점을 잇는 획을 칠합니다. 시작점과 끝점이 같으면 점 하나를 찍습니다.</summary>
-        public void PaintSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld)
-            => DrawSegment(startWorld, endWorld, normalWorld, color, radiusWorld, false);
+        /// <summary>
+        /// 월드 좌표 두 점을 잇는 획을 칠합니다. 시작점과 끝점이 같으면 점 하나를 찍습니다.
+        /// clipTo가 None이 아니면 그 부위의 채우기 그룹 안에만 칠합니다 (선 안에만 칠하기, 경계는 채우기와 같은 선).
+        /// </summary>
+        public void PaintSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, CharacterPart clipTo = CharacterPart.None)
+            => DrawSegment(startWorld, endWorld, normalWorld, color, radiusWorld, false, clipTo);
 
-        /// <summary>월드 좌표 두 점을 잇는 획을 처음 상태로 되돌립니다.</summary>
-        public void EraseSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, float radiusWorld)
-            => DrawSegment(startWorld, endWorld, normalWorld, Color.white, radiusWorld, true);
+        /// <summary>월드 좌표 두 점을 잇는 획을 처음 상태로 되돌립니다. clipTo는 PaintSegment와 같습니다.</summary>
+        public void EraseSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, float radiusWorld, CharacterPart clipTo = CharacterPart.None)
+            => DrawSegment(startWorld, endWorld, normalWorld, Color.white, radiusWorld, true, clipTo);
 
-        /// <summary>부위 전체(이음새 여백 포함)를 한 색으로 칠합니다.</summary>
+        /// <summary>부위 전체(이음새 여백 포함)를 한 색으로 칠합니다. 하의(엉덩이·양 다리)는 함께 칠해집니다.</summary>
         public void FillPart(CharacterPart part, Color color)
         {
             if (part == CharacterPart.None || partMask == null) return;
             brushMaterial.SetVector(FillColorId, color.linear);
-            brushMaterial.SetFloat(PartIdId, (float)part);
+            brushMaterial.SetFloat(PartBitsId, CharacterParts.FillGroupBits(part));
             Graphics.Blit(partMask, canvas, brushMaterial, PartFillPass);
             dirty = true;
         }
@@ -189,7 +205,7 @@ namespace Wonju.PaintApp
             var export = RenderTexture.GetTemporary(canvas.descriptor);
             dilateMaterial.SetTexture(CoverageTexId, coverage);
             dilateMaterial.SetInt(RadiusId, dilatePixels);
-            dilateMaterial.SetFloat(HighlightPartId, 0f);
+            dilateMaterial.SetFloat(HighlightBitsId, 0f);
             Graphics.Blit(canvas, export, dilateMaterial, 0);
             dirty = true; // 강조 값을 바꿨으므로 표시용 텍스처를 다시 만듭니다.
 
@@ -209,7 +225,7 @@ namespace Wonju.PaintApp
         /// <summary>display를 다시 만들도록 표시합니다. 캔버스를 외부에서 바꾼 뒤(되돌리기 등) 호출합니다.</summary>
         public void MarkDirty() => dirty = true;
 
-        void DrawSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, bool erase)
+        void DrawSegment(Vector3 startWorld, Vector3 endWorld, Vector3 normalWorld, Color color, float radiusWorld, bool erase, CharacterPart clipTo)
         {
             var space = target.transform;
             float scale = Mathf.Abs(space.lossyScale.x);
@@ -220,6 +236,7 @@ namespace Wonju.PaintApp
             brushMaterial.SetFloat(BrushRadiusId, radiusWorld / scale);
             brushMaterial.SetFloat(BrushHardnessId, hardness);
             brushMaterial.SetFloat(EraseModeId, erase ? 1f : 0f);
+            brushMaterial.SetFloat(ClipBitsId, partMask != null ? CharacterParts.FillGroupBits(clipTo) : 0f);
             brushMaterial.SetTexture(BaseTexId, BaseTexture);
 
             commands.Clear();

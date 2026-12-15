@@ -16,6 +16,10 @@ namespace Wonju.CharacterShared
         {
             public string itemId;
             public string displayName;
+            [Tooltip("꾸미기 목록의 분류: head, body, tail, wings, hand")]
+            public string category;
+            [Tooltip("코인 가격. 정본은 에디터의 AccessoryPrices이고 서버는 item_ids.json 사본으로 검사합니다. 캐릭터 JSON에는 들어가지 않습니다.")]
+            [Min(0)] public int price;
             public GameObject prefab;
             public Sprite icon;
             [Tooltip("색칠 앱에서 이 장식을 붙일 수 있는 본. 첫 번째가 처음 붙는 본입니다.")]
@@ -23,8 +27,6 @@ namespace Wonju.CharacterShared
             public Vector3 defaultPosition;
             public Vector3 defaultRotation;
             public float defaultScale = 1f;
-            [Tooltip("장식 포인트 가격 (AccessoryPlaceholderBuilder.Prices가 채웁니다)")]
-            public int price;
 
             public string DefaultBone => allowedBones.Length > 0 ? allowedBones[0] : "";
 

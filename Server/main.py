@@ -16,9 +16,9 @@ API (규약)
     GET  /scans/{file}.glb|.png      스캔 GLB·썸네일
     GET  /scan                       iPad용 스캔 업로드 페이지
     GET  /api/health                 연결 확인
-    GET  /api/points/{id}            장식 포인트 {id, base, earned, total} (색칠 앱이 5초마다)
-    POST /api/points                 서버 PC만: 포인트 적립 JSON {"items": [{"id", "add" 1~500, "reason"}]}
-    POST /api/points/reset           서버 PC만: 모든 적립 포인트 지우기
+    GET  /api/points/{id}            코인 {id, base, earned, total} (색칠 앱이 5초마다)
+    POST /api/points                 서버 PC만: 코인 적립 JSON {"items": [{"id", "add" 1~500, "reason"}]}
+    POST /api/points/reset           서버 PC만: 모든 적립 코인 지우기
     POST /api/logs                   기기 로그 수집 (JSON, 최대 256KB/200개)
     GET  /api/logs                   기기 로그 파일 목록
     POST /api/photos                 Quest 손 카메라 사진 (multipart: file JPEG 4MB 이하, device, characterId)
@@ -418,7 +418,7 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     @app.post("/api/points")
     async def add_points(request: Request):
         if not can_manage_scans(request):
-            raise HTTPException(403, "포인트는 서버 PC에서만 적립합니다.")
+            raise HTTPException(403, "코인은 서버 PC에서만 적립합니다.")
         try:
             body = await request.json()
         except json.JSONDecodeError as e:
@@ -434,15 +434,15 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
                 raise HTTPException(400, f"id는 1~{MAX_PC_ID}, add는 1~{MAX_POINTS_ADD} 정수여야 합니다: {entry!r}")
             parsed.append((cid, n))
         totals = points.add_many(parsed)
-        log.info("포인트 적립: %s", ", ".join(f"{cid}번 +{n}" for cid, n in parsed))
+        log.info("코인 적립: %s", ", ".join(f"{cid}번 +{n}" for cid, n in parsed))
         return {"points": {str(cid): earned for cid, earned in totals.items()}}
 
     @app.post("/api/points/reset")
     def reset_points(request: Request):
         if not can_manage_scans(request):
-            raise HTTPException(403, "포인트는 서버 PC에서만 지울 수 있습니다.")
+            raise HTTPException(403, "코인은 서버 PC에서만 지울 수 있습니다.")
         cleared = points.reset()
-        log.warning("포인트 초기화: %d개 PC 번호", cleared)
+        log.warning("코인 초기화: %d개 PC 번호", cleared)
         return {"cleared": cleared}
 
     @app.delete("/api/scans/{item_id}", status_code=204)

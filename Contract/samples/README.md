@@ -7,9 +7,9 @@
 
 | 파일 | 경우 | Quest에 보여야 할 장식 | 경고 로그 |
 | --- | --- | --- | --- |
-| `7.json` | 정상: 기본 2개 + 스캔 1개(`scans/ab12.glb`) | `hat_01`, `wand_01`, `scan_ab12` | 없음 |
+| `7.json` | 정상: 기본 2개 + 스캔 1개(`scans/ab12.glb`), 체형 `build` 0.6 | `hat_01`, `wand_01`, `scan_ab12` (통통한 체형) | 없음 |
 | `8.json` | 장식 7개 | 앞의 5개 | 6·7번째 개수 초과 |
-| `9.json` | 모르는 장식, 모르는 본(`Tail`), `pos` 숫자 2개, `scale` 0 | 마지막 `hat_01`만 | 앞의 4개 각각 |
+| `9.json` | 체형 `build` 2(범위 밖), 모르는 장식, 모르는 본(`Tail`), `pos` 숫자 2개, `scale` 0 | 마지막 `hat_01`만 (보통 체형) | 체형, 앞의 4개 장식 각각 |
 | `10.json` | 스캔 3개 + 기본 4개 | `scan_ab12`, `hat_01`, `scan_cd34`, `glasses_01`, `backpack_01` | 3번째 스캔(`scan_ef56`) 스캔 초과, `crown_01` 개수 초과 |
 | `12.json` | 이름 너무 김, `texture` 이름 틀림, 스캔 경로 `../secret.glb` | 없음 | 이름·텍스처·스캔 경로 |
 
@@ -17,6 +17,6 @@
 
 ## 검증 코드
 
-- C#: `CharacterContract.Sanitize`(검사), `CharacterContract.Apply`(본에 붙이기). Quest 앱도 공유 패키지의 이 코드를 그대로 쓰면 해석 차이가 생기지 않습니다.
+- C#: `CharacterContract.Sanitize`(검사), `CharacterContract.Apply`(본에 붙이기), `CharacterBody.Apply`(체형). Quest 앱도 공유 패키지의 이 코드를 그대로 쓰면 해석 차이가 생기지 않습니다.
 - Python: `Server/contract.py`
 - 샘플 다시 만들기: `python Contract/tools/make_samples.py`

@@ -101,12 +101,22 @@ def test_reupload_bumps_version_and_list_is_sorted(client):
 
 def test_server_stores_sanitized_json(client, app):
     """장식 7개(8.json)를 보내면 5개만 저장하고 경고를 돌려줍니다."""
-    # 앞 5개 값이 120이라 기본 포인트 100으로는 예산 검사(026)에도 걸린다 → 개수 검사만 보려고 20을 적립
+    # 앞 5개 값이 120이라 기본 코인 100으로는 예산 검사(026)에도 걸린다 → 개수 검사만 보려고 20을 적립
     TestClient(app, client=("127.0.0.1", 12345)).post("/api/points", json={"items": [{"id": 8, "add": 20}]})
     res = upload_character(client, 8, sample("8.json"))
     assert res.status_code == 200
     assert [w["code"] for w in res.json()["warnings"]] == ["TooManyAccessories", "TooManyAccessories"]
     assert len(client.get("/characters/8.json").json()["accessories"]) == 5
+
+
+def test_server_stores_body_and_resets_bad_body(client):
+    """체형은 그대로 저장하고, 범위를 벗어나면 보통(0)으로 저장하며 경고만 돌려줍니다."""
+    assert upload_character(client, 7, sample("7.json")).status_code == 200
+    assert client.get("/characters/7.json").json()["body"] == {"build": 0.6}
+    res = upload_character(client, 9, sample("9.json"))
+    assert res.status_code == 200
+    assert res.json()["warnings"][0]["code"] == "BadBody"
+    assert client.get("/characters/9.json").json()["body"] == {"build": 0.0}
 
 
 @pytest.mark.parametrize("data, png, reason", [

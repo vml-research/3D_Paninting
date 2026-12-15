@@ -157,6 +157,7 @@ MonoBehaviour:
   _rig: {fileID: 820058543}
   _decorate: {fileID: 820058541}
   _scans: {fileID: 820058540}
+  _body: {fileID: 820058545}
   regularFont: {fileID: 12800000, guid: 6718fb283ec2a154aa78b5e7304f53b6, type: 3}
   semiBoldFont: {fileID: 12800000, guid: dc75d41cd86a19241bc269534fe8fb42, type: 3}
   roundSprite: {fileID: 21300000, guid: 4487be8329b60844782ad1d803616393, type: 3}
@@ -170,12 +171,16 @@ MonoBehaviour:
     undo: {fileID: 21300000, guid: e4feec7c3bc137241b9c9d7357915162, type: 3}
     redo: {fileID: 21300000, guid: 7893e37dc92f88f43aad7dcd07098c13, type: 3}
     viewReset: {fileID: 21300000, guid: ca1e6a50e15d35b48866b197bc9027b6, type: 3}
+    faceView: {fileID: 21300000, guid: 41abd18354d38bd4c8d45a468bf5cfc9, type: 3}
+    rotateLeft: {fileID: 21300000, guid: a6320cdac27da1741b165cadd4eae716, type: 3}
+    rotateRight: {fileID: 21300000, guid: 538d5682745c8f34fa9055c151de3f77, type: 3}
     done: {fileID: 21300000, guid: efa0aa928210e4b49b6afe684afe181c, type: 3}
     wifi: {fileID: 21300000, guid: c36bf17d91e713845969177c722a1a34, type: 3}
     wifiOff: {fileID: 21300000, guid: e304bfddecf4b5d42a5a00b135954457, type: 3}
     mouseLeft: {fileID: 21300000, guid: b3596112771316e4294753730efcb901, type: 3}
     mouseRight: {fileID: 21300000, guid: 1d81d65b277f97f43987e5733506cbf5, type: 3}
     mouseWheel: {fileID: 21300000, guid: b60855b9ba838794dbee0a386a1fa8ad, type: 3}
+    coin: {fileID: 21300000, guid: 57f608b0da1ce354a94f88be827617bf, type: 3}
 --- !u!4 &331545817
 Transform:
   m_ObjectHideFlags: 0
@@ -211,6 +216,7 @@ MonoBehaviour:
   _scans: {fileID: 820058540}
   _rig: {fileID: 820058543}
   _decorate: {fileID: 820058541}
+  _body: {fileID: 820058545}
 --- !u!1 &527965880
 GameObject:
   m_ObjectHideFlags: 0
@@ -320,12 +326,15 @@ MonoBehaviour:
   degreesPerPixel: 0.3
   minPitch: -85
   maxPitch: 85
-  minDistance: 0.6
+  minDistance: 0.25
   maxDistance: 4
   zoomPerNotch: 0.12
   initialYaw: 180
   initialPitch: 10
   initialDistance: 2.6
+  faceFill: 0.7
+  faceLift: 0.06
+  facePitch: 5
   headlight: {fileID: 588941238}
   headlightOffset: {x: 20, y: 20}
   smoothing: 18
@@ -469,6 +478,7 @@ GameObject:
   - component: {fileID: 820058542}
   - component: {fileID: 820058541}
   - component: {fileID: 820058540}
+  - component: {fileID: 820058545}
   m_Layer: 0
   m_Name: Decorate
   m_TagString: Untagged
@@ -526,6 +536,7 @@ MonoBehaviour:
   width: 0.004
   validColor: {r: 0.18, g: 0.44, b: 0.93, a: 1}
   invalidColor: {r: 0.85, g: 0.23, b: 0.23, a: 1}
+  hoverColor: {r: 0.55, g: 0.74, b: 1, a: 1}
 --- !u!114 &820058543
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -543,6 +554,7 @@ MonoBehaviour:
   canvas: {fileID: 1242474666}
   scanDefaultLength: 0.15
   scanChestPosition: {x: 0, y: 0.06, z: 0.13}
+  body: {fileID: 820058545}
 --- !u!4 &820058544
 Transform:
   m_ObjectHideFlags: 0
@@ -558,6 +570,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &820058545
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 820058539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdc7a0154ddb0ef46840a098fa13036b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Wonju.PaintApp::Wonju.PaintApp.BodyShaper
+  target: {fileID: 952526888}
+  canvas: {fileID: 1242474666}
 --- !u!1001 &952526887
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -730,11 +756,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Wonju.PaintApp::Wonju.PaintApp.PaintTools
   tool: 0
   color: {r: 0.898, g: 0.224, b: 0.208, a: 1}
-  sizes:
-  - 0.015
-  - 0.03
-  - 0.06
-  sizeIndex: 1
+  radius: 0.03
+  stabilize: 1
+  insideLines: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -2,6 +2,9 @@
   "id": 7,
   "name": "민수",
   "texture": "7.png",
+  "body": {
+    "build": 0.6
+  },
   "accessories": [
     {
       "itemId": "hat_01",

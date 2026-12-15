@@ -4,7 +4,9 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Wonju.CharacterShared"
+        "Wonju.CharacterShared",
+        "Wonju.CharacterShared.Editor",
+        "Wonju.PaintApp"
     ],
     "includePlatforms": [
         "Editor"

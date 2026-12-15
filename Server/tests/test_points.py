@@ -1,4 +1,4 @@
-"""장식 포인트 예산제 (지시서 026): /api/points, 업로드 예산 검사."""
+"""코인 예산제 (지시서 026): /api/points, 업로드 예산 검사."""
 
 import json
 
@@ -44,7 +44,7 @@ def test_add_and_reset_from_local(tmp_path, local):
     assert local.get("/api/points/7").json()["total"] == 120
 
     reopened = TestClient(create_app(tmp_path, converter=fake_converter))
-    assert reopened.get("/api/points/7").json()["earned"] == 20, "포인트가 파일에 저장되지 않았습니다"
+    assert reopened.get("/api/points/7").json()["earned"] == 20, "코인이 파일에 저장되지 않았습니다"
 
     assert local.post("/api/points/reset").status_code == 200
     assert local.get("/api/points/7").json()["earned"] == 0

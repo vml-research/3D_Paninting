@@ -5,15 +5,28 @@
     "backpack_01",
     "crown_01",
     "wand_01",
+    "cat_ears_01",
+    "dog_ears_01",
     "bunny_ears_01",
     "bear_ears_01",
+    "santa_hat_01",
+    "reindeer_antlers_01",
     "halo_01",
-    "wings_01",
-    "water_gun_01",
-    "cat_ears_01",
     "devil_horns_01",
     "cat_tail_01",
     "devil_tail_01",
+    "dog_tail_01",
+    "fox_tail_01",
+    "scarf_01",
+    "candy_cane_01",
+    "balloon_01",
+    "flower_01",
+    "ice_cream_01",
+    "angel_wings_01",
+    "devil_wings_01",
+    "butterfly_wings_01",
+    "wings_01",
+    "water_gun_01",
     "sword_01",
     "staff_01"
   ],
@@ -32,7 +45,8 @@
         "wand_01",
         "scan_ab12"
       ],
-      "issues": []
+      "issues": [],
+      "build": 0.6
     },
     {
       "file": "8.json",
@@ -52,7 +66,8 @@
           "code": "TooManyAccessories",
           "index": 6
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "9.json",
@@ -60,6 +75,10 @@
         "hat_01"
       ],
       "issues": [
+        {
+          "code": "BadBody",
+          "index": -1
+        },
         {
           "code": "UnknownItem",
           "index": 0
@@ -76,7 +95,8 @@
           "code": "BadScale",
           "index": 3
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "10.json",
@@ -96,7 +116,8 @@
           "code": "TooManyAccessories",
           "index": 6
         }
-      ]
+      ],
+      "build": 0.0
     },
     {
       "file": "12.json",
@@ -114,7 +135,8 @@
           "code": "BadScanFile",
           "index": 0
         }
-      ]
+      ],
+      "build": 0.0
     }
   ]
 }

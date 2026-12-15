@@ -2,7 +2,7 @@
 
 학생 PC 색칠 앱이 캐릭터(PNG + JSON)를, 운영자 폰이 사진 또는 스캔 파일을 올리고, Quest 앱이 같은 Wi-Fi에서 받아 가는 서버입니다. 기존 캐릭터·GLB 업로드는 인터넷 없이 동작하며 사진 생성은 설정된 GPU 작업기 연결이 필요합니다. 데이터 규약: [../Contract/CONTRACT.md](../Contract/CONTRACT.md)
 
-운영 PC에서는 VR 저장소(`JobExperienceWorld`)의 Unity 메뉴 **Tools > Server > Server Control** 창으로 설치·실행·중지할 수도 있습니다 (이 폴더를 서버 폴더로 지정).
+운영 PC에서는 VR 저장소(`PaintWorld`)의 Unity 메뉴 **Tools > Server > Server Control** 창으로 설치·실행·중지할 수도 있습니다 (이 폴더를 서버 폴더로 지정).
 
 ## 설치와 실행
 
@@ -16,7 +16,7 @@
    Blender는 환경 변수 `BLENDER` → `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` → PATH 순서로 찾고, `--blender <경로>`로 지정할 수도 있습니다. 시작 로그 첫 줄에 쓰는 Blender 경로가 나옵니다.
 
 - 같은 네트워크의 기기는 `http://<운영 PC IP>:8081`으로 접속합니다. 처음 실행할 때 Windows 방화벽 창이 뜨면 **개인 네트워크**를 허용합니다.
-- 데이터는 `Server/data/`에 저장됩니다(`--data-dir`로 변경). 장식 포인트는 `data/points.json`(PC 번호별 `earned`)입니다. 행사를 새로 시작하려면 서버를 끄고 이 폴더를 지웁니다.
+- 데이터는 `Server/data/`에 저장됩니다(`--data-dir`로 변경). 코인(장식 예산)은 `data/points.json`(PC 번호별 `earned`)입니다. 행사를 새로 시작하려면 서버를 끄고 이 폴더를 지웁니다.
 - 운영자 폰·iPad는 `http://<운영 PC IP>:8081/scan`에서 장식 이름(1~12자)과 사진을 보내고 후보를 고릅니다. 직접 스캔한 파일은 접힌 "GLB 파일로 올리기"로 보낼 수 있습니다. 모든 학생이 쓰는 공유 라이브러리에 등록됩니다 (홈 화면에 추가해 두면 편함).
 - 스캔을 지울 때는 **서버 PC**에서 `http://127.0.0.1:8081/scan`을 엽니다. 목록의 [지우기]로 GLB·썸네일을 함께 지웁니다. 다른 기기에서는 삭제할 수 없습니다. 등록된 스캔과 대기·생성·변환·후보 선택 대기는 합쳐 최대 40개이며, 가득 차면 안 쓰는 스캔을 지운 뒤 보냅니다.
 - 학생 PC 색칠 앱 설치: 운영 PC에서 `Tools/Build/Paint App (Windows)`로 `Builds/PaintApp`을 만든 뒤(`--paintapp-dir`로 변경), 학생 PC 브라우저로 `http://<운영 PC IP>:8081/download`를 열고 PC 번호를 누릅니다. 받은 zip의 `config.json`에 그 번호와 접속한 서버 주소가 들어 있어 압축만 풀고 실행하면 됩니다. zip은 `data/dist/`에 캐시되고 빌드가 바뀌면 다시 만듭니다 (첫 요청은 압축하느라 수십 초 걸릴 수 있음).
@@ -25,7 +25,7 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| POST | `/api/character` | multipart: `id`, `json`(규약 JSON 문자열), `file`(PNG 1024 또는 2048). 규약대로 정리해 저장하고 `version`이 1 오름. 응답의 `warnings`에 버린 장식 (장식 값의 합이 포인트를 넘으면 뒤에서부터 버리고 `OverBudget`) |
+| POST | `/api/character` | multipart: `id`, `json`(규약 JSON 문자열), `file`(PNG 1024 또는 2048). 규약대로 정리해 저장하고 `version`이 1 오름. 응답의 `warnings`에 버린 장식 (장식 값의 합이 코인을 넘으면 뒤에서부터 버리고 `OverBudget`) |
 | GET | `/api/characters` | `{"characters": [{id, name, version, updatedAt, png, json}]}`. `png`·`json` URL에 `?v={version}`이 붙어 Quest가 새 버전을 알 수 있음 |
 | GET | `/characters/{id}.png`, `/characters/{id}.json` | 최신 파일 |
 | POST | `/api/scans` | multipart: `name`(필수, 앞뒤 공백 제거 후 1~12자), `file`(.usdz .usd .usdc .usda .glb .gltf .obj .fbx, 200MB 이하) → 202와 변환 작업. 잘못된 이름은 400, 라이브러리 상한은 409 |
@@ -37,9 +37,9 @@
 | POST | `/api/scans/jobs/{jobId}/discard` | 선택 대기 후보를 버리고 작업 폴더 삭제. 완료·진행 중 작업은 409 |
 | GET | `/api/scans` | `{"scans": [...], "max": 40, "canManage": bool}`. 항목: `itemId`, `source`, `file`, `thumb`(없으면 null), `name`, `createdAt`, `triangles`, `bytes`, `textureSize`, `dimensions`, `cleaning`. `canManage`는 요청 IP가 `127.0.0.1` 또는 `::1`인 경우만 true |
 | DELETE | `/api/scans/{itemId}` | 서버 PC에서만 삭제 (그 외 403), 없으면 404, 성공 204 |
-| GET | `/api/points/{id}` | 장식 포인트 `{"id", "base", "earned", "total"}` (`total` = 예산 = `basePoints` + 적립). id 1~99 아니면 400. 색칠 앱이 5초마다 |
+| GET | `/api/points/{id}` | 코인 `{"id", "base", "earned", "total"}` (`total` = 예산 = `basePoints` + 적립). id 1~99 아니면 400. 색칠 앱이 5초마다 |
 | POST | `/api/points` | 서버 PC에서만 (그 외 403): JSON `{"items": [{"id": 7, "add": 15, "reason": "arena"}]}`, `add` 1~500·id 1~99, 하나라도 틀리면 400(아무것도 적립 안 함) → `{"points": {"7": 35}}`. VR 게임 서버가 10초마다 |
-| POST | `/api/points/reset` | 서버 PC에서만: 모든 적립 포인트 삭제 → `{"cleared": n}` (관제 [포인트 초기화], 조가 바뀔 때) |
+| POST | `/api/points/reset` | 서버 PC에서만: 모든 적립 코인 삭제 → `{"cleared": n}` (관제 [코인 초기화], 조가 바뀔 때) |
 | GET | `/scans/{파일}.glb`, `/scans/{파일}.png` | GLB(`model/gltf-binary`)·썸네일(`image/png`) |
 | GET | `/scan` | iPad용 스캔 업로드 페이지 |
 | GET | `/api/health` | 연결 확인 |

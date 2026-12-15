@@ -54,7 +54,7 @@ namespace Wonju.PaintApp.UI
             return dialog;
         }
 
-        /// <param name="warning">있으면 안내 대신 경고로 보여 줍니다 (예: 포인트를 넘은 장식).</param>
+        /// <param name="warning">있으면 안내 대신 경고로 보여 줍니다 (예: 코인을 넘은 장식).</param>
         public void Open(string warning = null)
         {
             gameObject.SetActive(true);

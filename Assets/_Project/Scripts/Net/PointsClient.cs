@@ -7,8 +7,8 @@ using Wonju.CharacterShared;
 namespace Wonju.PaintApp
 {
     /// <summary>
-    /// 내 PC 번호의 장식 포인트(예산)를 서버 GET /api/points/{id}에서 5초마다 받습니다 (지시서 026).
-    /// 처음부터 못 받으면 기본 포인트, 나중에 못 받으면 마지막 값을 그대로 씁니다.
+    /// 내 PC 번호의 코인(예산)을 서버 GET /api/points/{id}에서 5초마다 받습니다 (지시서 026).
+    /// 처음부터 못 받으면 기본 코인, 나중에 못 받으면 마지막 값을 그대로 씁니다.
     /// </summary>
     public class PointsClient
     {
