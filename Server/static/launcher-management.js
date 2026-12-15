@@ -2,7 +2,12 @@
 "use strict";
 
 let state = null;
-const open = new Set();
+let page = "overview";
+let sending = false;
+let revision = 0;
+const expanded = new Set();
+const dirtyFields = new Set();
+const actionButton = id => document.querySelector(`[data-act="${id}"]`);
 const selected = new Set();
 const $ = id => document.getElementById(id);
 
@@ -19,16 +24,31 @@ function say(text, bad) {
 }
 
 async function act(body, confirmText) {
-  if (confirmText && !confirm(confirmText)) return null;
-  const response = await fetch("/api/launcher/manage/action", {
-    method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": state ? state.csrf : "" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) { say(typeof data.detail === "string" ? data.detail : "실패했습니다.", true); return null; }
-  say(data.message || "완료했습니다.");
-  await refresh();
-  return data;
+  if (!state || sending || (confirmText && !confirm(confirmText))) return null;
+  const draftedTargets = $("targets").value;
+  sending = true;
+  try {
+    const response = await fetch("/api/launcher/manage/action", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": state.csrf },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) { say(typeof data.detail === "string" ? data.detail : "실패했습니다.", true); return null; }
+    if (body.action === "preview_update") return data;
+    if (body.action === "set_targets" && draftedTargets === $("targets").value) dirtyFields.delete("targets");
+    if (body.action === "set_concurrency" && body.value === +$("concurrency").value) dirtyFields.delete("concurrency");
+    const result = body.action === "retry" ? `재시도 요청 ${data.count}건` :
+      body.action === "approve_window" ? `등록 승인 ${data.approved.length}대` :
+      body.action === "update" ? `업데이트 요청 ${data.count}건` : "완료했습니다.";
+    say(data.message || result);
+    await refresh();
+    return data;
+  } catch (e) {
+    say(`요청 결과를 확인하지 못했습니다. PC 상태를 확인하세요. (${e.message})`, true);
+    return null;
+  } finally {
+    sending = false;
+  }
 }
 
 function parsePcs(text) {
@@ -37,7 +57,8 @@ function parsePcs(text) {
     const m = part.match(/^(\d+)(?:-(\d+))?$/);
     if (!m) throw new Error(`번호를 읽지 못했습니다: ${part}`);
     const a = +m[1], b = m[2] ? +m[2] : a;
-    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) if (n >= 1 && n <= 99) result.add(n);
+    if (!(a >= 1 && b >= 1 && a <= 99 && b <= 99)) throw new Error("PC 번호는 1~99 사이로 입력하세요.");
+    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) result.add(n);
   }
   return [...result].sort((x, y) => x - y);
 }
@@ -59,7 +80,7 @@ const mb = b => `${(b / 1e6).toFixed(0)} MB`;
 function appCell(row, id) {
   const td = el("td");
   const app = row.apps[id];
-  if (!app) { td.textContent = row.online ? "—" : "—"; return td; }
+  if (!app) { td.textContent = "—"; return td; }
   if (app.state === "granted") {
     td.textContent = app.progress !== null ? `받는 중 ${app.progress}% ` : "받는 중 ";
     if (app.progress !== null) { const p = el("progress"); p.max = 100; p.value = app.progress; td.append(p); }
@@ -78,6 +99,8 @@ function appCell(row, id) {
 }
 
 function matchesFilter(row, filter) {
+  if (filter === "pending") return row.devices.some(d => d.status !== "approved");
+  if (filter === "unchecked") return row.inTargets && !row.runVerified;
   if (filter === "progress") return Object.values(row.apps).some(a => a.state);
   if (filter === "failed") return row.errors.length > 0;
   if (filter === "offline") return !row.online;
@@ -94,7 +117,7 @@ function detailRow(row) {
     lines.push(`${id}: 목표 ${app.target} / 설치 ${app.installed || "없음"} / 실행 확인 ${app.run}`);
   }
   if (row.freeBytes !== null && row.freeBytes !== undefined) lines.push(`디스크 여유 ${mb(row.freeBytes)}`);
-  for (const e of row.errors) lines.push(`오류 ${e.target}: ${e.error} (작업 ${e.jobId}) → [실패 재시도]로 다시 받습니다.`);
+  for (const e of row.errors) lines.push(`오류 ${e.target}: ${e.error} (작업 ${e.jobId}) → [PC 현황]에서 실패 전체 재시도를 선택하세요.`);
   if (row.gameHttps) lines.push("게임은 HTTP 서버 주소가 필요해요: 런처 설정의 서버 주소를 http://로 바꾸세요.");
   td.append(el("div", lines.join("\n"), "detail"));
   for (const d of row.devices) {
@@ -140,24 +163,39 @@ function render() {
   for (const [label, value] of [["대상", c.targets], ["연결", c.connected], ["설치 일치", c.installMatch],
     ["실행 확인", c.runVerified], ["실패", c.failed], ["미접속", c.offline]]) {
     const span = el("span", label);
+    if (value) span.className = label === "실패" ? "bad" : ["연결", "실행 확인"].includes(label) ? "good" : "";
     span.append(el("b", value));
     counts.append(span);
   }
+  $("pending").textContent = s.rows.filter(row => matchesFilter(row, "pending")).length || "";
+  $("windowState").textContent = s.window ? `등록 중 · ${Math.ceil(s.window.remaining / 60)}분 남음` : "등록 종료";
+  actionButton("freeze").hidden = !!freeze;
+  actionButton("unfreeze").hidden = !freeze;
+  actionButton("freeze").disabled = !approved;
+  actionButton("approve-window").disabled = actionButton("close-window").disabled = !s.window;
+  actionButton("prepare").disabled = s.task.running;
+  actionButton("update-all").disabled = !approved || !s.settings.targets.length;
+  actionButton("retry").disabled = !s.rows.some(r => r.errors.length);
   const cand = $("candidate");
   const keep = cand.value;
-  cand.replaceChildren(...s.candidates.map(r => {
-    const o = el("option", `${r.releaseId} ${r.notes || ""}`);
-    o.value = r.releaseId;
-    return o;
-  }));
-  if (keep) cand.value = keep;
+  if (document.activeElement !== cand) {
+    cand.replaceChildren(...s.candidates.map(r => {
+      const o = el("option", `${r.releaseId} ${r.notes || ""}`);
+      o.value = r.releaseId;
+      return o;
+    }));
+    if (s.candidates.some(r => r.releaseId === keep)) cand.value = keep;
+    if (!s.candidates.length) cand.append(el("option", "승인할 후보 없음"));
+  }
+  cand.disabled = actionButton("approve").disabled = !s.candidates.length;
   const phase = $("phase");
+  phase.disabled = false;
   if (!phase.options.length) {
     for (const [k, v] of Object.entries(s.phases)) { const o = el("option", v); o.value = k; phase.append(o); }
   }
-  if (document.activeElement !== phase) phase.value = s.settings.phase;
-  if (document.activeElement !== $("targets")) $("targets").value = formatPcs(s.settings.targets);
-  if (document.activeElement !== $("concurrency")) $("concurrency").value = s.settings.concurrency;
+  phase.value = s.settings.phase;
+  if (!dirtyFields.has("targets")) $("targets").value = formatPcs(s.settings.targets);
+  if (!dirtyFields.has("concurrency")) $("concurrency").value = s.settings.concurrency;
   $("keyState").textContent = `관리 응답 키: ${s.managementKey}`;
   $("approvedDetail").textContent = approved
     ? `현재 승인 r${approved.revision} (${approved.releaseId})\n런처 EXE SHA-256: ${approved.launcherSha256}\n설치 확인 코드: ${approved.installCode}\n`
@@ -166,46 +204,108 @@ function render() {
     : "승인된 배포가 없습니다.";
   $("task").textContent = s.task.running ? `배포 준비 중…\n${s.task.log.join("\n")}`
     : s.task.error ? `배포 준비 실패: ${s.task.error}` : s.task.result ? `배포 준비 완료: ${s.task.result}` : "";
-  $("jobs").textContent = s.jobs.length ? "작업\n" + s.jobs.map(j => `${j.jobId} r${j.revision} ${j.createdAt} ${formatPcs(j.pcIds)} `
-    + Object.entries(j.counts).map(([k, v]) => `${k} ${v}`).join(", ")).join("\n") : "";
+  $("jobs").textContent = s.jobs.length ? s.jobs.map(j => `${j.jobId} r${j.revision} ${j.createdAt} ${formatPcs(j.pcIds)} `
+    + Object.entries(j.counts).map(([k, v]) => `${k} ${v}`).join(", ")).join("\n") : "업데이트 기록이 없습니다.";
 
-  const filter = document.querySelector("input[name=filter]:checked").value;
+  renderRows();
+}
+
+function visibleRows() {
+  const number = $("search").value.trim();
+  return state.rows.filter(row => matchesFilter(row, $("filter").value) &&
+    (!number || pad(row.pcId) === number.padStart(2, "0")));
+}
+
+function selectable(row) {
+  return page === "overview" && row.inTargets && !row.duplicate;
+}
+
+function syncSelection(rows) {
+  const ids = new Set(rows.filter(selectable).map(row => row.pcId));
+  for (const id of selected) if (!ids.has(id)) selected.delete(id);
+  const all = $("checkAll");
+  all.disabled = !ids.size;
+  all.checked = !!ids.size && ids.size === selected.size;
+  all.indeterminate = !!selected.size && !all.checked;
+  $("visible").textContent = `${rows.length}대 표시`;
+  const updateSelected = actionButton("update-selected");
+  updateSelected.textContent = `선택 업데이트 (${selected.size})`;
+  updateSelected.disabled = !selected.size || !state.approved;
+}
+
+function renderRows() {
+  if (!state || $("devices").hidden) return;
+  const rows = visibleRows();
+  syncSelection(rows);
   const tbody = $("rows");
-  tbody.replaceChildren();
-  for (const row of s.rows) {
-    if (!matchesFilter(row, filter)) continue;
+  const focus = document.activeElement;
+  const focusKey = tbody.contains(focus) ? focus.dataset.focus : null;
+  const fragment = document.createDocumentFragment();
+  if (!rows.length) {
+    const tr = el("tr");
+    const td = el("td", "조건에 맞는 PC가 없습니다.", "empty");
+    td.colSpan = 9;
+    tr.append(td);
+    fragment.append(tr);
+  }
+  for (const row of rows) {
     const tr = el("tr");
     const check = el("input");
     check.type = "checkbox";
+    check.disabled = !selectable(row);
     check.checked = selected.has(row.pcId);
+    tr.classList.toggle("chosen", check.checked);
+    check.dataset.focus = "select-" + row.pcId;
     check.setAttribute("aria-label", `${pad(row.pcId)}번 선택`);
-    check.onchange = () => { check.checked ? selected.add(row.pcId) : selected.delete(row.pcId); };
+    check.onchange = () => {
+      check.checked ? selected.add(row.pcId) : selected.delete(row.pcId);
+      tr.classList.toggle("chosen", check.checked);
+      syncSelection(rows);
+    };
     const tdc = el("td");
-    tdc.append(check);
+    if (page === "overview") tdc.append(check);
     tr.append(tdc, el("td", pad(row.pcId) + (row.inTargets ? "" : " (대상 밖)")));
     const launcher = el("td", row.launcher === null ? "—" : row.launcher ? "일치" : "다름", row.launcher ? "ok" : row.launcher === false ? "bad" : "");
     tr.append(launcher, appCell(row, "paint"), appCell(row, "game"));
     tr.append(el("td", row.game === "ok" ? "접속 확인" : row.game === "fail" ? "접속 실패" : "미확인", row.game === "ok" ? "ok" : row.game === "fail" ? "bad" : ""));
-    const stateCell = el("td", row.stateText, row.ready ? "ok" : row.errors.length || row.duplicate ? "bad" : "");
+    const stateCell = el("td", row.stateText, row.errors.length || row.duplicate ? "bad" : row.ready ? "ok" : "");
     tr.append(stateCell, el("td", row.lastReport === null ? "기록 없음" : `${row.lastReport}초 전`));
-    const more = el("button", open.has(row.pcId) ? "접기" : "자세히");
-    more.onclick = () => { open.has(row.pcId) ? open.delete(row.pcId) : open.add(row.pcId); render(); };
+    const more = el("button", expanded.has(row.pcId) ? "접기" : "자세히");
+    more.dataset.focus = "detail-" + row.pcId;
+    more.setAttribute("aria-expanded", String(expanded.has(row.pcId)));
+    more.onclick = () => {
+      expanded.has(row.pcId) ? expanded.delete(row.pcId) : expanded.add(row.pcId);
+      renderRows();
+    };
     const tdm = el("td");
     tdm.append(more);
     tr.append(tdm);
-    tbody.append(tr);
-    if (open.has(row.pcId)) tbody.append(detailRow(row));
+    fragment.append(tr);
+    if (expanded.has(row.pcId)) {
+      const detail = detailRow(row);
+      detail.querySelectorAll("button").forEach((b, i) => b.dataset.focus = `action-${row.pcId}-${i}`);
+      fragment.append(detail);
+    }
   }
+  tbody.replaceChildren(fragment);
+  if (focusKey) tbody.querySelector(`[data-focus="${focusKey}"]`)?.focus({ preventScroll: true });
 }
 
 async function refresh() {
+  const request = ++revision;
   try {
     const response = await fetch("/api/launcher/manage/status", { cache: "no-store" });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || response.status);
-    state = await response.json();
+    const next = await response.json();
+    if (request !== revision) return;
+    state = next;
     render();
+    $("live").className = "";
+    $("live").textContent = "서버 연결됨";
   } catch (e) {
-    say(`상태를 받지 못했습니다: ${e.message}`, true);
+    if (request !== revision) return;
+    $("live").className = "bad";
+    $("live").textContent = `갱신 실패 · 재연결 중 (${e.message})`;
   }
 }
 
@@ -226,13 +326,15 @@ const handlers = {
   "prepare": () => {
     const notes = prompt("변경 내용 (학생에게 보이지 않음, 500자까지)", "");
     if (notes === null) return;
-    const appsFrom = prompt("이전 후보의 앱을 그대로 쓰려면 후보 ID (보통은 비움)", "") || null;
+    const appsFrom = prompt("이전 후보의 앱을 그대로 쓰려면 후보 ID (보통은 비움)", "");
+    if (appsFrom === null) return;
     act({ action: "prepare", notes, appsFrom });
   },
   "approve": () => {
     const id = $("candidate").value;
     if (!id) { say("승인할 후보가 없습니다.", true); return; }
     const c = state.candidates.find(r => r.releaseId === id);
+    if (!c) { say("배포 후보를 다시 선택해 주세요.", true); return; }
     const text = `후보 ${id}를 승인합니다.\n변경 내용: ${c.notes || "(없음)"}\n런처 ${c.launcher.version} ${mb(c.launcher.bytes)}\n`
       + c.apps.map(a => `${a.name}: ${a.available ? `${a.version} ${mb(a.bytes)}` : "제외"}`).join("\n")
       + "\n\n먼저 임시 서버·시험 PC에서 확인했습니까?";
@@ -246,8 +348,8 @@ const handlers = {
     act(body).then(r => { if (r) say(`승인 r${r.revision} 완료 · 설치 확인 코드 ${r.installCode}` + (r.backupError ? ` · 백업 실패: ${r.backupError}` : "")); });
   },
   "update-all": () => update(state.settings.targets),
-  "update-selected": () => update([...selected]),
-  "retry": () => act({ action: "retry", jobId: null }, "실패한 대상만 다시 받습니다 (학생이 취소한 건 제외)."),
+  "update-selected": () => update([...selected].sort((a, b) => a - b)),
+  "retry": () => act({ action: "retry", jobId: null }, "현재 필터와 관계없이 모든 실패 건을 재시도합니다. 학생이 취소한 건은 제외합니다."),
   "freeze": () => {
     const notReady = state.rows.filter(r => r.inTargets && (!r.online || r.errors.length || !r.runVerified || r.game !== "ok"));
     act({ action: "freeze" }, `현재 승인본으로 고정합니다.\n미접속·실패·실행 미확인·게임 접속 미확인 자리: ${formatPcs(notReady.map(r => r.pcId)) || "없음"}\n계속할까요?`);
@@ -266,17 +368,51 @@ const handlers = {
   "rotate-key": () => act({ action: "rotate_key" }, "관리 응답 키를 새로 만듭니다. 다시 승인할 때까지 관리 응답이 멈춥니다. 계속할까요?"),
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  for (const button of document.querySelectorAll("button[data-act]")) {
-    button.addEventListener("click", () => handlers[button.dataset.act]());
+function showPage(next) {
+  if (page === next) return;
+  page = next;
+  for (const tab of document.querySelectorAll("[data-page]")) {
+    const active = tab.dataset.page === page;
+    $(tab.dataset.page).hidden = !active;
+    if (active) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
   }
-  $("phase").addEventListener("change", e => act({ action: "set_phase", phase: e.target.value },
-    `체험 단계를 '${state.phases[e.target.value]}'(으)로 바꿉니다. 실행 중인 앱은 끄지 않습니다.`));
-  for (const radio of document.querySelectorAll("input[name=filter]")) radio.addEventListener("change", render);
-  $("checkAll").addEventListener("change", e => {
-    for (const row of state.rows) e.target.checked ? selected.add(row.pcId) : selected.delete(row.pcId);
-    render();
-  });
+  $("devices").hidden = !["overview", "registration"].includes(page);
+  $("updates").hidden = $("checkAll").hidden = $("event").hidden = page !== "overview";
+  $("filter").value = page === "registration" ? "pending" : "all";
+  $("search").value = "";
+  selected.clear();
+  expanded.clear();
+  if (page === "registration" && state) {
+    for (const row of visibleRows()) expanded.add(row.pcId);
+  }
+  renderRows();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  for (const button of document.querySelectorAll("[data-page]"))
+    button.onclick = () => showPage(button.dataset.page);
+  for (const button of document.querySelectorAll("button[data-act]")) {
+    button.onclick = () => {
+      if (!state) { say("서버 연결을 기다려 주세요.", true); return; }
+      if (!sending) handlers[button.dataset.act]();
+    };
+  }
+  for (const id of ["targets", "concurrency"]) $(id).oninput = () => dirtyFields.add(id);
+  $("phase").onchange = async e => {
+    const phase = e.target.value;
+    e.target.value = state.settings.phase;
+    await act({ action: "set_phase", phase },
+      `체험 단계를 '${state.phases[phase]}'(으)로 바꿉니다. 실행 중인 앱은 끄지 않습니다.`);
+    e.target.value = state.settings.phase;
+  };
+  $("filter").onchange = $("search").oninput = renderRows;
+  $("checkAll").onchange = e => {
+    if (!state) return;
+    selected.clear();
+    if (e.target.checked) for (const row of visibleRows().filter(selectable)) selected.add(row.pcId);
+    renderRows();
+  };
   refresh();
-  setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+  setInterval(() => { if (!document.hidden && !sending) refresh(); }, 2000);
 });

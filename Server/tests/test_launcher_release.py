@@ -161,3 +161,13 @@ def test_backup_restore_keeps_revision_numbers(env, tmp_path):
     (broken / "state.json").unlink()
     with pytest.raises(lr.ReleaseError):
         lr.restore(tmp_path / "fourth", broken, key_path=env.key)
+
+
+def test_launcher_setup_exe(env):
+    assert env.client.get("/download/PaintWorldLauncher_7.exe").status_code == 404
+    env.approve(env.prepare()["releaseId"])
+    response = env.client.get("/download/PaintWorldLauncher_7.exe")
+    assert response.status_code == 200 and 'filename="PaintWorldLauncher_07.exe"' in response.headers["content-disposition"]
+    import hashlib
+    assert hashlib.sha256(response.content).hexdigest() == env.manifest()["launcher"]["sha256"]  # 승인본 그대로
+    assert env.client.get("/download/PaintWorldLauncher_100.exe").status_code == 400

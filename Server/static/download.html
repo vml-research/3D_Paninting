@@ -1,161 +1,144 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>색칠 앱 받기</title>
-<style>
-  :root { --ink: #1f2430; --quiet: #5b6475; --accent: #2f6fed; --good: #2e9e5b; --bad: #d93a3a; --line: #d7dce5; --bg: #f3f5f9; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--ink); }
-  main { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 28px; margin: 8px 0 4px; }
-  p.lead { color: var(--quiet); margin: 0 0 24px; font-size: 17px; }
-  section { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
-  label { display: block; font-weight: 600; font-size: 18px; margin-bottom: 10px; }
-  .ids { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .ids a { display: flex; align-items: center; justify-content: center; height: 56px; font-size: 22px; font-weight: 700;
-           border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); text-decoration: none; }
-  .ids a:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .other { display: flex; gap: 8px; margin-top: 12px; }
-  .other input { flex: 1; height: 48px; font-size: 18px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; }
-  .other button { height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700; }
-  #info { font-size: 17px; }
-  #info.bad, .warn { color: var(--bad); }
-  ol { margin: 0; padding-left: 22px; font-size: 17px; line-height: 1.7; }
-  .quiet { color: var(--quiet); }
-  .hidden { display: none; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>PaintWorld 다운로드</title>
+  <link rel="stylesheet" href="/download/assets/download.css">
+  <script src="/download/assets/download.js" defer></script>
 </head>
 <body>
-<main>
-  <!-- 지시서 042: 런처가 있으면 이것 하나로 색칠 앱·게임을 받고 업데이트한다 -->
-  <div id="launcher" class="hidden">
-    <h1>런처 받기 (추천)</h1>
-    <p class="lead">런처 하나로 색칠 앱과 게임을 받고, 선생님이 승인한 새 버전으로 알아서 바꿉니다.</p>
-    <section>
-      <label>이 PC 번호</label>
-      <div class="ids" id="launcherIds"></div>
-    </section>
-    <section>
-      <label>받은 뒤 (선생님)</label>
-      <ol>
-        <li>zip에서 <b>PaintWorldLauncher</b> 폴더를 빈 곳(예: 바탕 화면)에 풉니다. 아직 실행하지 않습니다.</li>
-        <li>그 폴더에서 PowerShell을 열고 <code>Get-FileHash -Algorithm SHA256 -LiteralPath .\PaintWorldLauncher.exe</code> 결과를 <b>서버 PC 관리 화면</b>(또는 승인 때 출력된 값)의 64자리 SHA-256과 대조합니다. 이 페이지와 같은 경로로 받은 값만 믿지 마세요. 다르면 실행하지 말고 다시 받습니다.</li>
-        <li><b>PaintWorldLauncher.exe</b>를 실행합니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
-        <li>첫 화면의 설치 확인 코드·서버 주소·PC 번호를 확인하고 관리자 코드를 넣어 <b>확인</b>합니다. 바탕 화면에 런처·앱 바로가기가 생깁니다.</li>
-      </ol>
-      <p class="quiet">아래 색칠 앱·게임 zip과 색칠앱_시작.bat은 런처 없는 PC용으로 그대로 쓸 수 있습니다.</p>
-    </section>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6c0 5 4.5 9 8.5 11 4-2 8.5-6 8.5-11V5zM8 12l3 3 5-6"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <strong class="brand">PaintWorld</strong><span class="location">다운로드</span>
+    <div class="network">
+      <span id="live" role="status">서버 확인 중</span>
+      <button type="button" id="refresh" aria-label="다운로드 상태 새로고침" title="상태 새로고침">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+      </button>
+    </div>
   </div>
-
-  <h1>색칠 앱 받기</h1>
-  <p class="lead">이 PC의 번호를 누르면 번호와 서버 주소가 미리 설정된 색칠 앱(zip)을 받습니다.</p>
-
-  <section>
-    <div id="info" class="quiet">빌드 확인 중…</div>
-    <p id="localhost" class="warn hidden">지금 이 주소(localhost)로 받으면 학생 PC에서 서버를 찾지 못합니다. 학생 PC에서 서버 IP 주소(예: http://192.168.0.10:8081/download)로 여세요.</p>
-  </section>
-
-  <section id="pick">
-    <label>이 PC 번호</label>
-    <div class="ids" id="ids"></div>
-    <div class="other">
-      <input id="otherId" type="number" min="1" max="99" placeholder="다른 번호 (1~99)">
-      <button id="otherGo" type="button">받기</button>
+</header>
+<main class="wrap">
+  <noscript>PC 번호를 선택하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+  <p id="local" class="notice" hidden>이 주소는 서버 PC에서만 사용할 수 있어요. 학생 PC에서는 선생님이 알려 준 서버 주소로 접속하세요.</p>
+  <section class="panel" aria-labelledby="title">
+    <div class="hero">
+      <img src="/download/assets/paint.jpg" alt="" fetchpriority="high">
+      <div class="intro">
+        <span class="platform"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg> Windows PC</span>
+        <h1 id="title">PaintWorld 런처</h1>
+        <p>캐릭터를 꾸미고 친구들과 월드를 탐험하세요.</p>
+      </div>
+    </div>
+    <div class="choose">
+      <section class="seats" aria-labelledby="select-title">
+        <div class="seat-head">
+          <h2 id="select-title">내 PC 번호 선택</h2>
+          <label for="custom">직접 입력</label>
+          <input id="custom" type="text" inputmode="numeric" autocomplete="off" placeholder="1~99" aria-describedby="error">
+        </div>
+        <div id="numbers" role="group" aria-label="PC 번호 1번부터 20번"></div>
+        <p class="error" role="alert" id="error"></p>
+      </section>
+      <section class="summary" aria-label="런처 설치 파일">
+        <div class="selection" aria-live="polite">
+          <h2 id="choice">PC 번호를 선택하세요</h2>
+          <p id="file">선택한 번호로 설치 파일을 준비해요.</p>
+        </div>
+        <a class="cta" id="get" aria-disabled="true" role="link">
+          <svg aria-hidden="true"><use href="#arrow"/></svg>런처 받기
+        </a>
+        <p id="availability" role="status">설치 파일 확인 중…</p>
+      </section>
+    </div>
+    <div class="check">
+      <svg aria-hidden="true"><use href="#shield"/></svg>
+      <p>실행 전 선생님과 함께 설치 파일을 확인하세요.</p>
+      <button id="guide" type="button" aria-haspopup="dialog">설치 안내 <svg aria-hidden="true"><use href="#right"/></svg></button>
     </div>
   </section>
 
-  <section>
-    <label>받은 뒤</label>
-    <ol>
-      <li>브라우저가 "안전하지 않은 다운로드"라고 막으면 <b>유지</b>(또는 계속)를 누릅니다.</li>
-      <li>받은 zip을 오른쪽 클릭 → <b>압축 풀기</b>. 바탕 화면 같은 곳에 풉니다 (zip 안에서 바로 실행하면 안 됩니다).</li>
-      <li><b>PaintApp\색칠앱_시작.bat</b>을 실행합니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>. 다음부터도 이 파일로 켜면 서버에 새 버전이 있을 때 알아서 받아 바꿉니다 (그림 백업·설정은 그대로).</li>
-      <li>방화벽 창이 뜨면 <b>허용</b>. 왼쪽 위 학생 번호, 오른쪽 위 초록색 '연결됨'이 보이면 준비 완료입니다.</li>
-    </ol>
+  <section class="more" aria-labelledby="others">
+    <h2 id="others">다른 다운로드</h2>
+    <div class="packages">
+      <button data-package="launcher" aria-haspopup="dialog">
+        <span class="archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h11l5 5v13H4zM15 3v5h5M10 3v2m2 2v1m-2 2v1m2 2v1m-3 2h4v2H9z"/></svg></span>
+        <span><b>런처 ZIP</b><small id="launcherInfo">확인 중…</small></span>
+        <svg aria-hidden="true"><use href="#right"/></svg>
+      </button>
+      <button data-package="paint" aria-haspopup="dialog">
+        <img src="/download/assets/paint.jpg" alt="">
+        <span><b>색칠 앱 ZIP</b><small id="paintInfo">확인 중…</small></span>
+        <svg aria-hidden="true"><use href="#right"/></svg>
+      </button>
+      <button data-package="game" aria-haspopup="dialog">
+        <img src="/download/assets/game.jpg" alt="">
+        <span><b>게임(PC) ZIP</b><small id="gameInfo">확인 중…</small></span>
+        <svg aria-hidden="true"><use href="#right"/></svg>
+      </button>
+    </div>
   </section>
+  <footer>접속한 서버 <span id="origin"></span></footer>
 
-  <!-- 지시서 022: VR이 어지러운 학생이 자기 자리 PC에서 같은 월드에 들어온다 -->
-  <h1 style="margin-top:40px">게임(PC) 받기</h1>
-  <p class="lead">VR이 어지러운 친구는 이 PC에서 같은 월드에 들어갈 수 있어요. 이 PC 번호를 누르면 내 캐릭터로 들어가는 게임(zip)을 받습니다.</p>
-  <section>
-    <div id="gameInfo" class="quiet">빌드 확인 중…</div>
-  </section>
-  <section id="gamePick">
-    <label>이 PC 번호</label>
-    <div class="ids" id="gameIds"></div>
-  </section>
-  <section>
-    <label>받은 뒤</label>
-    <ol>
-      <li>zip을 오른쪽 클릭 → <b>압축 풀기</b>.</li>
-      <li><b>PaintWorldGame\게임_시작.bat</b>을 실행합니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>, 방화벽 창이 뜨면 <b>허용</b>.</li>
-      <li>내 캐릭터가 골라진 채로 시작 화면이 열리면 <b>시작</b>. 화면을 누르면 마우스로 둘러보고, <b>Esc</b>로 메뉴(조작법·광장으로·종료)를 엽니다.</li>
-    </ol>
-  </section>
+  <dialog id="instructions" aria-labelledby="heading">
+    <form method="dialog"><button aria-label="닫기" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></form>
+    <h2 id="heading"></h2>
+    <p id="description"></p>
+    <section id="verify">
+      <h3>실행 전 확인 · 선생님용</h3>
+      <p id="unzip" hidden>ZIP의 PaintWorldLauncher 폴더를 통째로 풀고 그 안에서 확인하세요.</p>
+      <p>실행 파일이 있는 폴더에서 PowerShell을 열고 실제 파일 이름으로 해시를 확인하세요.</p>
+      <div id="commandRow">
+        <code id="command"></code>
+        <button id="copy" type="button">복사</button>
+      </div>
+      <p id="copyState" role="status"></p>
+      <p>64자리 SHA-256을 <strong>서버 PC → 배포 관리 → 승인 상세</strong> 또는 배포 승인 때 출력한 값과 대조하세요. 이 페이지에서 받은 값만으로 판단하지 마세요. 다르면 실행하지 말고 다시 받으세요.</p>
+    </section>
+    <section id="exeSteps">
+      <h3>설치 마법사</h3>
+      <ol>
+        <li>파일 이름의 PC 번호를 확인한 뒤 설치 파일을 실행하세요.</li>
+        <li>서버 주소와 PC 번호를 확인하고 설치 확인 코드를 대조하세요. <strong>연결 확인 → 다음</strong>을 누르세요.</li>
+        <li>설치 위치와 바로가기·자동 시작·그림 백업 옵션을 고르고 관리자 코드를 입력한 뒤 <strong>설치 후 열기</strong>를 누르세요.</li>
+      </ol>
+      <p>기본 위치는 <code>C:\PaintWorld</code>입니다. 재부팅하면 초기화되는 PC에서는 보존되는 드라이브를 선택하세요.</p>
+    </section>
+    <section id="launcherSteps" hidden>
+      <h3>압축을 푼 뒤</h3>
+      <p>해시가 일치하면 <code>PaintWorldLauncher.exe</code>를 실행하세요. 설치 확인 코드, 서버 주소, PC 번호를 대조하고 관리자 코드로 확인하세요.</p>
+    </section>
+    <section id="paintSteps" hidden>
+      <h3>색칠 앱 시작하기</h3>
+      <ol>
+        <li>ZIP을 바탕 화면 등에 풀어 주세요. 압축 파일 안에서 바로 실행하면 안 돼요.</li>
+        <li><code>PaintApp\색칠앱_시작.bat</code>을 실행하세요. 다음에도 이 파일로 열면 그림 백업과 설정을 유지하며 업데이트해요.</li>
+        <li>왼쪽 위의 학생 번호와 오른쪽 위의 <strong>연결됨</strong> 표시를 확인하세요.</li>
+      </ol>
+    </section>
+    <section id="gameSteps" hidden>
+      <h3>PC에서 월드 탐험하기</h3>
+      <ol>
+        <li>ZIP을 풀고 <code>PaintWorldGame\게임_시작.bat</code>을 실행하세요.</li>
+        <li>내 캐릭터가 선택된 것을 확인하고 <strong>시작</strong>을 누르세요.</li>
+        <li>화면을 클릭하면 마우스로 둘러볼 수 있어요. <kbd>Esc</kbd>로 조작법, 광장 복귀, 종료 메뉴를 열어요.</li>
+      </ol>
+    </section>
+    <p class="caution">보안 경고가 뜨면 선생님과 함께 파일과 출처를 확인하세요.</p>
+    <div id="zipAction" hidden>
+      <p id="zipFile"></p>
+      <button type="button" id="pick">PC 번호 선택하기</button>
+      <a class="cta" id="zip" role="link" aria-disabled="true"><svg aria-hidden="true"><use href="#arrow"/></svg>ZIP 받기</a>
+    </div>
+    <p id="request" role="status"></p>
+  </dialog>
 </main>
-<script>
-  const ids = document.getElementById("ids");
-  const href = n => `/download/PaintApp_${n}.zip`;
-  for (let n = 1; n <= 20; n++) {
-    const a = document.createElement("a");
-    a.href = href(n);
-    a.textContent = n;
-    ids.appendChild(a);
-  }
-  document.getElementById("otherGo").onclick = () => {
-    const n = parseInt(document.getElementById("otherId").value, 10);
-    if (n >= 1 && n <= 99) location.href = href(n);
-  };
-
-  if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
-    document.getElementById("localhost").classList.remove("hidden");
-
-  const gameIds = document.getElementById("gameIds");
-  for (let n = 1; n <= 20; n++) {
-    const a = document.createElement("a");
-    a.href = `/download/GameClient_${n}.zip`;
-    a.textContent = n;
-    gameIds.appendChild(a);
-  }
-  fetch("/api/gameclient").then(r => r.json()).then(info => {
-    const el = document.getElementById("gameInfo");
-    if (!info.available) {
-      el.textContent = "서버에 게임 빌드가 없습니다. 운영 PC에서 PaintWorld의 Tools/Build/Build Windows Client를 먼저 실행하세요.";
-      el.className = "bad";
-      document.getElementById("gamePick").classList.add("hidden");
-      return;
-    }
-    el.textContent = `약 ${info.sizeMB} MB · 빌드 ${new Date(info.builtAt).toLocaleString("ko-KR")}`;
-  }).catch(() => {
-    document.getElementById("gameInfo").textContent = "게임 정보를 읽지 못했습니다.";
-  });
-
-  fetch("/api/launcher").then(r => {
-    if (!r.ok) return;
-    const box = document.getElementById("launcherIds");
-    for (let n = 1; n <= 20; n++) {
-      const a = document.createElement("a");
-      a.href = `/download/Launcher_${n}.zip`;
-      a.textContent = n;
-      box.appendChild(a);
-    }
-    document.getElementById("launcher").classList.remove("hidden");
-  }).catch(() => {});
-
-  fetch("/api/paintapp").then(r => r.json()).then(info => {
-    const el = document.getElementById("info");
-    if (!info.available) {
-      el.textContent = "서버에 색칠 앱 빌드가 없습니다. 운영 PC에서 3D_Paninting의 Tools/Build/Paint App (Windows)를 먼저 실행하세요.";
-      el.className = "bad";
-      document.getElementById("pick").classList.add("hidden");
-      return;
-    }
-    el.textContent = `약 ${info.sizeMB} MB · 빌드 ${new Date(info.builtAt).toLocaleString("ko-KR")} · 서버 ${location.origin}`;
-  }).catch(() => {
-    document.getElementById("info").textContent = "서버 정보를 읽지 못했습니다.";
-  });
-</script>
 </body>
 </html>

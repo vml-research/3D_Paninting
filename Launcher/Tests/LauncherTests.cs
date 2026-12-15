@@ -312,6 +312,57 @@ namespace PaintWorld.Launcher.Tests
         }
     }
 
+    public class SelfInstallTests
+    {
+        [Theory]
+        [InlineData("PaintWorldLauncher_07.exe", 7)]
+        [InlineData(@"C:\Users\x\Downloads\PaintWorldLauncher_12 (1).exe", 12)]
+        [InlineData("PaintWorldLauncher.exe", null)]
+        [InlineData("PaintWorldLauncher_00.exe", null)]
+        public void PcIdFromFileName(string name, int? expected) => Assert.Equal(expected, SelfInstall.PcIdFromName(name));
+
+        [Fact]
+        public void OriginFromZoneIdentifier()
+        {
+            Assert.Equal("http://10.50.119.78:8081", SelfInstall.OriginFromZone("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=http://10.50.119.78:8081/download\r\nHostUrl=http://10.50.119.78:8081/download/PaintWorldLauncher_07.exe\r\n"));
+            Assert.Equal("http://host:8081", SelfInstall.OriginFromZone("ZoneId=3\nHostUrl=about:internet\nReferrerUrl=http://host:8081/download"));
+            Assert.Null(SelfInstall.OriginFromZone("ZoneId=3"));
+            Assert.Null(SelfInstall.OriginFromZone(null));
+        }
+
+        [Fact]
+        public void InstallCopiesVerifiesAndWritesConfirmedConfig()
+        {
+            var dir = Fx.Temp();
+            var src = Path.Combine(dir, "dl");
+            Directory.CreateDirectory(src);
+            var exe = Path.Combine(src, "PaintWorldLauncher_07.exe");
+            File.WriteAllText(exe, "launcher bytes");
+            Assert.True(SelfInstall.IsFreshDownload(src));
+            var old = Path.Combine(dir, "old");
+            Directory.CreateDirectory(old);
+            File.WriteAllText(Path.Combine(old, "1.png"), "art");
+            var sha = Crypto.Sha256File(exe);
+            var o = new SelfInstall.Options
+            {
+                Target = Path.Combine(dir, "PaintWorld"), ServerUrl = "http://10.0.0.5:8081", PcId = 7, AdminCodeHash = new string('a', 64),
+                OwnCode = Crypto.ShortCode(sha), BackupSource = old, PaintFolder = "PaintApp",
+            };
+            var dest = SelfInstall.Install(exe, sha, o, out bool existing);
+            Assert.False(existing);
+            Assert.Equal(sha, Crypto.Sha256File(dest));
+            Assert.True(File.Exists(Path.Combine(dir, "PaintWorld", "data", "PaintApp", "Backups", "1.png")));
+            var cfg = LauncherConfig.Load(Path.Combine(dir, "PaintWorld", "launcher.json"), _ => { });
+            Assert.True(cfg.IsConfirmed(Crypto.ShortCode(sha)) && cfg.IsValid && cfg.DeviceId.Length == 32);
+            Assert.False(SelfInstall.IsFreshDownload(Path.Combine(dir, "PaintWorld")));
+            SelfInstall.Install(exe, sha, o, out existing); // 두 번째는 그대로 둔다
+            Assert.True(existing);
+            Assert.Equal(cfg.DeviceId, LauncherConfig.Load(Path.Combine(dir, "PaintWorld", "launcher.json"), _ => { }).DeviceId);
+            o.Target = src;
+            Assert.Throws<InstallException>(() => SelfInstall.Install(exe, sha, o, out _)); // 받은 폴더 자체에는 설치 안 함
+        }
+    }
+
     public class TrustTests
     {
         [Fact]

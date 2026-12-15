@@ -21,11 +21,12 @@ API (규약)
     POST /api/points/reset           서버 PC만: 모든 적립 코인 지우기
     POST /api/logs                   기기 로그 수집 (JSON, 최대 256KB/200개)
     GET  /api/logs                   기기 로그 파일 목록
-    POST /api/photos                 Quest 손 카메라 사진 (multipart: file JPEG 4MB 이하, device, characterId)
-    GET  /api/photos                 사진 파일 목록 (최신 먼저, 파일은 data/photos)
-    GET  /photos/{n}                 번호 n의 사진 페이지 (휴대폰용) / {n}.zip 모두 받기 / file/{이름} 사진 한 장
-    GET  /photos/cards               A4 인쇄용 QR 카드 (?from=1&to=20, Wi-Fi는 EVENT_WIFI_SSID·EVENT_WIFI_PASSWORD)
-    GET  /download                   학생 PC용 색칠 앱 받기 페이지
+    GET /api/photos/session          촬영 조 조회
+    POST /api/photos                 손 카메라 JPEG + sessionId + characterId + device
+    GET /api/photos                  관제 전용 전체 목록
+    GET /photos/view                 사진 카드 수령 페이지 (열람 코드는 URL 프래그먼트)
+    GET/POST /photos/cards           관제 전용 카드 발급·인쇄·전환·종료
+    GET  /download                   학생 PC용 런처·색칠 앱·게임 받기 페이지
     GET  /api/paintapp               색칠 앱 빌드 정보 (available, version, sizeMB, builtAt)
     GET  /download/PaintApp_{n}.zip  PC 번호 n용 색칠 앱 (config.json에 serverUrl·studentId가 들어 있음)
     GET  /download/PaintApp_base.zip 자동 업데이트용 공용 색칠 앱 (PC별 파일 없음, version.txt = /api/paintapp version)
@@ -34,6 +35,7 @@ API (규약)
     GET  /api/launcher               학생 PC 런처 승인 목록 (서명, 지시서 042). 승인 전 404
     GET  /download/launcher/{releaseId}/{file}  승인 이력의 묶음 파일 (관리 모드는 다운로드 허가 필요)
     GET  /download/Launcher_{n}.zip  처음 설치용 런처 (EXE + launcher.json)
+    GET  /download/PaintWorldLauncher_{n}.exe  설치 마법사로 쓰는 승인된 런처 EXE (번호는 파일 이름)
     POST /api/launcher/register|report  관리 모드 런처 등록·상태 보고 (지시서 043, 기기 키 서명)
     GET  /launcher/manage            서버 PC 전용 학생 PC 관리 화면
 
@@ -60,12 +62,13 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 import contract
 import photo_pages
-from logs import DeviceLogs, MAX_BODY
-from paintapp_dist import GameClientDist, PaintAppDist
-from photos import MAX_PHOTO, PhotoStore
+from photo_sessions import GROUPS, PhotoSessions
 from launcher_dist import LauncherDist
 from launcher_management import LauncherManagement
 from launcher_release import DEFAULT_LAUNCHER_DIR
+from logs import DeviceLogs, MAX_BODY
+from paintapp_dist import GameClientDist, PaintAppDist
+from photos import MAX_PHOTO, PhotoStore
 from points import PointsStore
 from scans import (MAX_LIBRARY, MAX_PHOTO_BYTES, SCAN_EXTENSIONS, Converter, LibraryFullError,
                    ScanJobs, WorkerClient, WorkerUnavailableError, blender_converter, find_blender)
@@ -204,13 +207,13 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     app.state.scans = scan_store
     app.state.jobs = jobs
     device_logs = DeviceLogs(data_dir / "logs")
-    photos = PhotoStore(data_dir / "photos")
+    photos = PhotoSessions(data_dir)
+    paintapp = PaintAppDist(paintapp_dir, data_dir / "dist")
+    gameclient = GameClientDist(gameclient_dir, data_dir / "dist_game")
     launcher = LauncherDist(data_dir)
     management = LauncherManagement(data_dir, launcher, clock=launcher_clock, key_path=launcher_key, backup_root=launcher_backup)
     management.build_dirs = {"paintapp_dir": paintapp_dir, "gameclient_dir": gameclient_dir, "launcher_dir": launcher_dir}
     app.state.launcher_management = management
-    paintapp = PaintAppDist(paintapp_dir, data_dir / "dist")
-    gameclient = GameClientDist(gameclient_dir, data_dir / "dist_game")
 
     @app.post("/api/logs")
     async def append_logs(request: Request):
@@ -228,44 +231,93 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     def list_logs():
         return {"devices": device_logs.list()}
 
+    @app.middleware("http")
+    async def photo_headers(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(("/photos", "/api/photos")):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "connect-src 'self'; img-src blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        return response
+
+    def require_local(request: Request):
+        if not can_manage_scans(request):
+            raise HTTPException(403, "관제 PC에서만 사용할 수 있습니다.")
+
+    @app.post("/api/photos/station")
+    def photo_station(request: Request, studentId: Annotated[int, Form()], show: Annotated[bool, Form()] = False):
+        return photos.station(studentId, request.headers.get("X-Photo-Station", ""), show, request.url.port)
+
+    @app.get("/api/photos/session")
+    def current_photo_session():
+        return photos.current()
+
     @app.post("/api/photos")
     async def upload_photo_shot(file: Annotated[UploadFile, File()], device: Annotated[str, Form()],
-                                characterId: Annotated[int, Form()] = -1):
+                                characterId: Annotated[int, Form()], sessionId: Annotated[str, Form()]):
+        store = photos.upload_store(sessionId)
         data = await file.read(MAX_PHOTO + 1)
-        name = await run_in_threadpool(photos.save, data, device, characterId)
+        name = await run_in_threadpool(store.save, data, device, characterId)
         return {"ok": True, "file": name}
 
     @app.get("/api/photos")
-    def list_photos():
-        return {"photos": photos.list()}
+    def list_photos(request: Request):
+        require_local(request)
+        return {"photos": PhotoStore(photos.root).list_all()}
 
-    # 사진을 휴대폰으로 받기 (지시서 021). cards를 {n}보다 먼저 둔다.
     @app.get("/photos/cards", response_class=HTMLResponse)
-    def photo_cards(request: Request, start: Annotated[int, Query(alias="from", ge=1, le=99)] = 1,
+    def photo_cards(request: Request, group: str = "", start: Annotated[int, Query(alias="from", ge=1, le=99)] = 1,
                     end: Annotated[int, Query(alias="to", ge=1, le=99)] = 20):
+        require_local(request)
+        with photos.lock:
+            event, confirmation = photos.state, photos.confirmation
+            pending = photos.pending.copy()
+        ssid, password = os.getenv("EVENT_WIFI_SSID", ""), os.getenv("EVENT_WIFI_PASSWORD", "")
+        if not group:
+            return photo_pages.management(event, confirmation, ssid, password, pending)
+        if group not in GROUPS or not event or event["closed"]:
+            raise HTTPException(404, "인쇄할 조가 없습니다.")
         try:
-            import segno  # A PC에서 uv sync 전이어도 다른 API는 살아 있게 여기서만 부른다
+            import segno
         except ImportError:
             return HTMLResponse("<p>QR 모듈(segno)이 없습니다. 서버 폴더에서 uv sync 후 다시 여세요.</p>", status_code=503)
-        ids = list(range(start, max(start, end) + 1))
-        base = photo_pages.public_host(request.url.hostname or "", request.url.port)
-        make_svg = lambda text: segno.make(text, error="m").svg_inline(scale=4, omitsize=True)  # viewBox → CSS 42 mm로 늘어남
-        return photo_pages.cards_page(ids, base, os.environ.get("EVENT_WIFI_SSID", ""),
-                                      os.environ.get("EVENT_WIFI_PASSWORD", ""), make_svg)
+        base = photo_pages.public_host("127.0.0.1", request.url.port)
+        return photo_pages.cards_page(range(start, max(start, end) + 1), base, ssid, password,
+                                      lambda text: segno.make(text, error="m").svg_inline(scale=4, omitsize=True),
+                                      GROUPS[group], event["groups"][group]["cards"])
+
+    @app.post("/photos/cards")
+    def change_photos(request: Request, action: Annotated[str, Form()], confirmation: Annotated[str, Form()]):
+        require_local(request)
+        photos.change(action, confirmation)
+        return Response(status_code=303, headers={"Location": "/photos/cards"})
+
+    @app.get("/photos/view", response_class=HTMLResponse)
+    def photo_page():
+        return photo_pages.photos_page()
+
+    def photo_access(request: Request):
+        return photos.resolve(request.headers.get("X-Photo-Code", ""))
+
+    @app.get("/api/photos/view")
+    def photo_list(request: Request):
+        store, group, number = photo_access(request)
+        return {"group": group, "number": number, "files": store.list_for(number)}
 
     @app.get("/photos/file/{name}")
-    def photo_file(name: str):
-        return FileResponse(photos.path_of(name), media_type="image/jpeg")
+    def photo_file(request: Request, name: str):
+        store, _, number = photo_access(request)
+        if name not in store.list_for(number):
+            raise HTTPException(404, "사진이 없습니다.")
+        return FileResponse(store.path_of(name), media_type="image/jpeg")
 
-    @app.get("/photos/{character_id}.zip")
-    def photo_zip(character_id: Annotated[int, PathParam(ge=1, le=99)]):
-        data = photos.zip_for(character_id)
-        return Response(data, media_type="application/zip",
-                        headers={"Content-Disposition": f'attachment; filename="photos_{character_id:02d}.zip"'})
-
-    @app.get("/photos/{character_id}", response_class=HTMLResponse)
-    def photo_page(character_id: Annotated[int, PathParam(ge=1, le=99)]):
-        return photo_pages.photos_page(character_id, photos.list_for(character_id))
+    @app.get("/photos/all.zip")
+    def photo_zip(request: Request):
+        store, _, number = photo_access(request)
+        return Response(store.zip_for(number), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="photos_{number:02d}.zip"'})
 
     @app.get("/api/health")
     def health():
@@ -484,7 +536,18 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
 
     @app.get("/download")
     def download_page():
-        return FileResponse(STATIC_DIR / "download.html", media_type="text/html; charset=utf-8")
+        return FileResponse(STATIC_DIR / "download.html", media_type="text/html; charset=utf-8",
+                            headers={"Cache-Control": "no-cache"})
+
+    # Server/static에는 관리 전용 화면도 있어 다운로드 자산만 공개한다.
+    @app.get("/download/assets/{name}")
+    def download_asset(name: str):
+        types = {"download.css": "text/css", "download.js": "text/javascript",
+                 "paint.jpg": "image/jpeg", "game.jpg": "image/jpeg"}
+        if name not in types:
+            raise HTTPException(404, "없는 파일입니다.")
+        return FileResponse(STATIC_DIR / name, media_type=types[name],
+                            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
 
     @app.get("/api/paintapp")
     def paintapp_info():
@@ -526,47 +589,6 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
         log.info("게임 받기: PC %d, %s", pc_id, server_url)
         return FileResponse(path, media_type="application/zip", filename=f"GameClient_{pc_id:02d}.zip")
 
-    # 서버 PC 이전용 묶음 (VR 저장소 Builds/Dist에서 만든 zip을 data/share/에 둔다). 페이지에 링크하지 않는다: 학생 데이터가 들어 있음.
-    @app.get("/download/PaintWorldServer.zip")
-    def server_bundle():
-        path = data_dir / "share" / "PaintWorldServer.zip"
-        if not path.is_file():
-            raise HTTPException(404, "서버 묶음이 없습니다.")
-        return FileResponse(path, media_type="application/zip", filename=path.name)
-
-    # ───────────────────────── 이전 API ─────────────────────────
-
-    @app.get("/api/players")
-    def players():
-        return {"players": store.list()}
-
-    @app.post("/api/texture")
-    async def upload_texture(
-        studentId: Annotated[str, Form(pattern=ID_PATTERN)],
-        characterId: Annotated[str, Form(pattern=ID_PATTERN)],
-        file: Annotated[UploadFile, File()],
-    ):
-        data = await file.read(MAX_UPLOAD_BYTES + 1)
-        if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, f"파일이 {MAX_UPLOAD_BYTES // (1024 * 1024)}MB를 넘습니다.")
-        size = read_png_size(data)
-        if size is None:
-            raise HTTPException(400, "PNG 파일이 아닙니다.")
-        if size != (TEXTURE_SIZE, TEXTURE_SIZE):
-            raise HTTPException(400, f"텍스처는 {TEXTURE_SIZE}x{TEXTURE_SIZE}이어야 합니다. (받은 크기 {size[0]}x{size[1]})")
-
-        player = await run_in_threadpool(store.save_texture, studentId, characterId, data)
-        log.info("업로드: 학생 %s, 캐릭터 %s, v%d, %d KB", studentId, characterId, player["version"], len(data) // 1024)
-        return player
-
-    @app.get("/textures/{studentId}.png")
-    def texture(studentId: Annotated[str, PathParam(pattern=ID_PATTERN)]):
-        # 파일을 열어 둔 채 응답하지 않고 바로 메모리로 읽습니다. 응답 도중 새 업로드가 이전 파일을 지워도 안전합니다.
-        data = store.read_texture(studentId)
-        if data is None:
-            raise HTTPException(404, "텍스처가 없습니다.")
-        return Response(data, media_type="image/png", headers={"Cache-Control": "no-cache"})
-
     # ───────────────────────── 학생 PC 런처 (지시서 042·043) ─────────────────────────
 
     @app.get("/api/launcher")
@@ -605,6 +627,18 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
         log.info("런처 받기: PC %d", pc_id)
         return Response(data, media_type="application/zip", headers={
             "Content-Disposition": f'attachment; filename="Launcher_{pc_id:02d}.zip"', "Cache-Control": "no-store"})
+
+    # 설치 마법사: 승인된 EXE 그대로 (내용을 바꾸지 않아 해시 대조가 그대로 맞음). 번호는 파일 이름으로만 전한다.
+    @app.get("/download/PaintWorldLauncher_{pc_id}.exe")
+    def launcher_setup_exe(pc_id: int):
+        if not 1 <= pc_id <= MAX_PC_ID:
+            raise HTTPException(400, f"PC 번호는 1~{MAX_PC_ID}입니다.")
+        exe = launcher.launcher_exe()
+        if exe is None:
+            raise HTTPException(404, "승인된 런처가 없습니다. 서버 PC에서 launcher_release.py approve를 먼저 하세요.")
+        log.info("런처 설치 파일 받기: PC %d", pc_id)
+        return FileResponse(exe, media_type="application/vnd.microsoft.portable-executable",
+                            filename=f"PaintWorldLauncher_{pc_id:02d}.exe", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/launcher/register")
     async def launcher_register(request: Request):

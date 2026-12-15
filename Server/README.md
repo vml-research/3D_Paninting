@@ -19,7 +19,7 @@
 - 데이터는 `Server/data/`에 저장됩니다(`--data-dir`로 변경). 코인(장식 예산)은 `data/points.json`(PC 번호별 `earned`)입니다. 행사를 새로 시작하려면 서버를 끄고 이 폴더를 지웁니다.
 - 운영자 폰·iPad는 `http://<운영 PC IP>:8081/scan`에서 장식 이름(1~12자)과 사진을 보내고 후보를 고릅니다. 직접 스캔한 파일은 접힌 "GLB 파일로 올리기"로 보낼 수 있습니다. 모든 학생이 쓰는 공유 라이브러리에 등록됩니다 (홈 화면에 추가해 두면 편함).
 - 스캔을 지울 때는 **서버 PC**에서 `http://127.0.0.1:8081/scan`을 엽니다. 목록의 [지우기]로 GLB·썸네일을 함께 지웁니다. 다른 기기에서는 삭제할 수 없습니다. 등록된 스캔과 대기·생성·변환·후보 선택 대기는 합쳐 최대 40개이며, 가득 차면 안 쓰는 스캔을 지운 뒤 보냅니다.
-- 학생 PC 색칠 앱 설치: 운영 PC에서 `Tools/Build/Paint App (Windows)`로 `Builds/PaintApp`을 만든 뒤(`--paintapp-dir`로 변경), 학생 PC 브라우저로 `http://<운영 PC IP>:8081/download`를 열고 PC 번호를 누릅니다. 받은 zip의 `config.json`에 그 번호와 접속한 서버 주소가 들어 있어 압축만 풀고 실행하면 됩니다. zip은 `data/dist/`에 캐시되고 빌드가 바뀌면 다시 만듭니다 (첫 요청은 압축하느라 수십 초 걸릴 수 있음). 자동 업데이트: 학생은 `PaintApp\색칠앱_시작.bat`으로 켭니다. bat가 `update.ps1`로 `/api/paintapp`의 `version`(빌드 파일 크기·수정 시각 해시)과 내 `version.txt`를 비교해 다르면 `/download/PaintApp_base.zip`을 받아 덮어쓴 뒤 `PaintApp.exe`를 실행합니다. `config.json`·`Backups`는 base에 없어 남고, 서버가 꺼져 있거나 실패하면 지금 버전으로 실행합니다(약 5초 지연). 새 빌드에서 사라진 파일은 지우지 않습니다. 이 기능이 없던 예전 zip을 쓰는 PC는 한 번 다시 받아야 합니다.
+- 학생 PC 색칠 앱 설치: 운영 PC에서 `Tools/Build/Paint App (Windows)`로 `Builds/PaintApp`을 만든 뒤(`--paintapp-dir`로 변경), 학생 PC 브라우저로 `http://<운영 PC IP>:8081/download`를 열고 PC 번호를 고른 뒤 [색칠 앱 ZIP] → [ZIP 받기]를 누릅니다. 받은 zip의 `config.json`에 그 번호와 접속한 서버 주소가 들어 있어 압축만 풀고 실행하면 됩니다. zip은 `data/dist/`에 캐시되고 빌드가 바뀌면 다시 만듭니다 (첫 요청은 압축하느라 수십 초 걸릴 수 있음). 자동 업데이트: 학생은 `PaintApp\색칠앱_시작.bat`으로 켭니다. bat가 `update.ps1`로 `/api/paintapp`의 `version`(빌드 파일 크기·수정 시각 해시)과 내 `version.txt`를 비교해 다르면 `/download/PaintApp_base.zip`을 받아 덮어쓴 뒤 `PaintApp.exe`를 실행합니다. `config.json`·`Backups`는 base에 없어 남고, 서버가 꺼져 있거나 실패하면 지금 버전으로 실행합니다(약 5초 지연). 새 빌드에서 사라진 파일은 지우지 않습니다. 이 기능이 없던 예전 zip을 쓰는 PC는 한 번 다시 받아야 합니다.
 
 ## API
 
@@ -45,11 +45,14 @@
 | GET | `/api/health` | 연결 확인 |
 | POST | `/api/logs` | 기기 로그 JSON (최대 256KB·200개). `data/logs/{device}.log`에 저장, 5MB에서 `.log.1`로 회전 |
 | GET | `/api/logs` | 로그 파일 목록: `devices`의 `device`, `size`, `updatedAt`(UTC) |
-| POST | `/api/photos` | Quest 손 카메라 사진 multipart: `file`(JPEG, 4MB 이하), `device`(로그와 같은 형식), `characterId`(없으면 −1). `data/photos/{07번\|번호없음}_{YYYYMMDD-HHMMSS}_{device}.jpg` 저장 |
-| GET | `/api/photos` | 사진 파일 이름 목록 `photos` (최신 먼저) |
-| GET | `/photos/{n}` · `/photos/{n}.zip` · `/photos/file/{이름}` | 번호 n(1~99) 사진 페이지(휴대폰용, 최신 먼저, 없으면 "아직 사진이 없어요") / 모두 받기 zip / 사진 한 장(저장 이름 규칙에 맞는 것만, 아니면 404) |
-| GET | `/photos/cards?from=1&to=20` | A4 인쇄용 카드(한 장에 4장): ① Wi-Fi QR(`EVENT_WIFI_SSID`·`EVENT_WIFI_PASSWORD`, 없으면 "설정 안 됨") ② 사진 페이지 QR. 127.0.0.1로 열면 주소는 `EVENT_PUBLIC_HOST`(예 `192.168.50.100:8081`) → 없으면 LAN IP. QR은 `segno`(없으면 이 페이지만 503 → `uv sync`) |
-| GET | `/download` | 학생 PC용 색칠 앱·게임(PC) 받기 페이지 (PC 번호 버튼) |
+| POST | `/api/photos/station` | 색칠 앱 자리 등록 및 승인 확인. `studentId`·`show` 폼과 `X-Photo-Station` 헤더. 승인된 자리에만 촬영 중인 조의 QR PNG와 사진 수 반환 |
+| GET | `/api/photos/session` | 현재 촬영 조 `group`과 업로드 전용 `sessionId`. 촬영 중지 시 둘 다 빈 문자열 |
+| POST | `/api/photos` | multipart `file`(JPEG 4MB 이하), `device`, `characterId`(1~99), `sessionId` 필수. 이미 시작한 조의 지연분은 수령 종료 전까지 원래 조에 저장 |
+| GET | `/api/photos` | 루프백 전용. 기존 미분류 사진을 포함한 전체 상대 경로 |
+| GET / POST | `/photos/cards` | 루프백 전용 발급·촬영 전환·종료. `?group=am` 또는 `?group=pm`으로 인쇄, 기본 1~20번. 범위는 `from`·`to`로 지정 |
+| GET | `/photos/view` | 휴대폰 사진 페이지. 카드의 열람 코드는 URL 프래그먼트로만 전달 |
+| GET | `/api/photos/view` · `/photos/file/{이름}` · `/photos/all.zip` | 카드 페이지가 `X-Photo-Code` 헤더로 조와 자리 한 쌍의 목록·원본·ZIP 요청. 번호만 있는 옛 주소는 지원하지 않음 |
+| GET | `/download` | PC 번호를 한 번 선택해 런처 설치 파일과 런처·색칠 앱·게임(PC) ZIP을 받는 페이지 |
 | GET | `/api/paintapp` | 색칠 앱 빌드 정보: `available`, `version`(자동 업데이트 비교용), `sizeMB`, `builtAt` |
 | GET | `/download/PaintApp_{n}.zip` | PC 번호 n(1~99)용 색칠 앱. `config.json`의 `studentId`=n, `serverUrl`=요청한 주소, 자동 업데이트용 `색칠앱_시작.bat`·`update.ps1`·`version.txt`. 빌드가 없으면 404 |
 | GET | `/download/PaintApp_base.zip` | 자동 업데이트용 공용 색칠 앱(`config.json`·bat·ps1 없음, `version.txt` = `/api/paintapp`의 `version`). 빌드가 없으면 404 |
@@ -57,6 +60,7 @@
 | GET | `/download/GameClient_{n}.zip` | 지시서 022: PC 번호 n용 게임. 빌드 폴더 기본 `../../PaintWorld/Builds/WindowsClient`(`--gameclient-dir`), zip 안 `PaintWorldGame/게임_시작.bat` = `-client -serverIp {요청한 호스트} -httpPort {포트} -characterId n` 창 모드 1600×900. 빌드 폴더의 `.bat`·`.log`·`*_DoNotShip`은 빼고, 캐시 `data/dist_game/`. 빌드가 없으면 404 |
 | GET | `/api/launcher` | 지시서 042: 승인된 런처 배포 목록 `{payload, signature}` (배포 키 서명, `no-store`). 승인이 없으면 404 |
 | GET | `/download/launcher/{releaseId}/{파일}` | 승인 목록에 든 파일만 (런처 EXE·`PaintApp_base.zip`·`GameClient_base.zip`). 관리 모드에서는 `?device=&grant=` 허가가 있어야 하고 동시 전송 수를 센다(없으면 403, 넘치면 429) |
+| GET | `/download/PaintWorldLauncher_{n}.exe` | 설치 마법사: 지금 승인된 런처 EXE 그대로(해시 대조가 맞게 내용을 바꾸지 않음), 파일 이름에 PC 번호. 승인이 없으면 404 |
 | GET | `/download/Launcher_{n}.zip` | PC 번호 n(1~99)용 런처: `PaintWorldLauncher/PaintWorldLauncher.exe` + `launcher.json`(요청한 서버 주소·번호·관리자 코드 해시). 승인이 없으면 404 |
 | POST | `/api/launcher/register` · `/api/launcher/report` | 지시서 043: 기기 키로 서명한 등록·5초 보고. 응답은 관리 응답 키로 서명. 관리 모드가 아니면 409, 관리 키가 맞지 않으면 503 |
 | GET / POST | `/launcher/manage` · `/api/launcher/manage/status` · `/api/launcher/manage/action` | 서버 PC 루프백 전용 관리 화면(등록 승인·업데이트·체험 단계·고정·배포 준비/승인). action은 `X-CSRF-Token`과 같은 출처만 |
@@ -70,10 +74,22 @@
 1. **배포 키 (서버 PC에서 한 번):** `uv run python launcher_release.py keygen` → 개인키 `%USERPROFILE%\.paintworld\launcher-release-key.pem`(저장소·`data/` 밖, 오프라인 매체에 따로 보관), 공개키는 `Launcher/trust/release-public.json`에 씁니다. 공개키를 커밋한 뒤 런처를 빌드합니다. 키를 잃으면 이미 설치한 런처가 새 승인 목록을 받지 못합니다.
 2. **런처 빌드:** `Launcher\build.ps1` (.NET SDK 필요) → `Builds/Launcher/PaintWorldLauncher.exe` + `release-key.fingerprint`·`launcher-build.json`. 테스트: `cd Launcher\Tests; dotnet test` (서명 픽스처는 `cd Server; uv run python ../Launcher/Tests/make_fixtures.py`로 다시 만듦).
 3. **배포 준비·승인:** `uv run python launcher_release.py prepare --notes "변경 내용"` → 후보 확인(`list`) → `LAUNCHER_ADMIN_CODE`(런처 관리자 코드, 처음 한 번)를 정하고 `approve <releaseId>`. 승인은 번호(`revision`)를 하나 올리고, 런처 EXE 전체 SHA-256과 설치 확인 코드(`ABCD-1234`)를 출력하며, `%USERPROFILE%\.paintworld\launcher-backups\r{번호}`에 비공개 백업을 남깁니다. `verify`로 이력 서명을, `backup`/`restore`로 서버 이전을 합니다(같은 배포 키·더 큰 번호만).
-4. **학생 PC 설치:** `/download`의 [런처 받기]에서 번호별 zip → EXE 해시를 서버 PC 값과 대조 → 실행 → 첫 화면의 코드·주소·번호 확인 후 관리자 코드로 [확인].
-5. **관리 모드 (043):** 서버 PC 브라우저 `http://127.0.0.1:8081/launcher/manage` → [설정 · 관리 모드 · 승인 상세]에서 [관리 모드 켜기](관리 응답 키 `data/launcher/management-key.pem` 생성) → 관리 지원 런처가 든 후보를 [배포 승인]. 그다음 런처는 등록 코드를 보여 주고, 운영자가 등록 창을 열어 일괄 승인합니다. 업데이트는 [전체/선택 업데이트]로 동시 4대(1~20)씩, 체험 단계(준비/색칠/게임/자유)와 [행사 버전 고정]으로 학생 실행을 제한합니다. 관리 모드를 켠 뒤 끄거나 키를 바꾸면 다시 승인해야 런처가 따라옵니다.
+4. **학생 PC 설치:** `/download`에서 PC 번호를 선택하거나 1~99를 입력한 뒤 파일명을 확인하고 [런처 받기]를 누르면 `PaintWorldLauncher_{n}.exe`를 받습니다 → [설치 안내]에 표시된 명령으로 실행 전 해시를 서버 PC 값과 대조 → 설치 마법사 [서버 연결]에서 서버 주소와 PC 번호를 확인하고 [연결 확인]으로 승인 파일 일치를 확인합니다. [다음] → [설치 옵션]에서 설치 위치(기본 `C:\PaintWorld`)·바로가기·자동 시작·예전 그림 백업 가져오기를 고른 뒤 관리자 코드를 입력하고 [설치 후 열기]를 누릅니다. 받은 EXE 폴더에는 아무것도 만들지 않습니다. 압축 파일은 [다른 다운로드]에서 원하는 항목을 고른 뒤 [ZIP 받기]를 누릅니다. 런처 ZIP은 압축을 푼 폴더에서 EXE 해시를 확인합니다.
+   - 학생 PC의 [관리자 설정]에서 [연결 및 시작]은 서버·PC 번호·자동 시작, [앱 관리]는 설치·검사·복구, [저장 위치 및 백업]은 위치 변경·그림 백업·바로가기, [진단 정보]는 설치 확인 코드·등록 코드·로그를 관리합니다.
+5. **관리 모드 (043):** 서버 PC 브라우저 `http://127.0.0.1:8081/launcher/manage` → [설정]에서 [관리 모드 켜기](관리 응답 키 `data/launcher/management-key.pem` 생성) → [배포 관리]에서 관리 지원 런처가 든 후보를 [배포 승인]. 그다음 런처는 등록 코드를 보여 주고, 운영자가 [기기 등록]에서 등록을 시작하고 코드를 대조합니다. [PC 현황]에서 선택 업데이트는 현재 보이는 대상 중 번호가 겹치지 않는 자리만 선택할 수 있습니다. 전체 업데이트와 실패 전체 재시도는 필터와 무관합니다. 기본 동시 다운로드 수는 4대(1~20대)입니다. 체험 단계(준비/색칠/게임/자유)와 [행사 버전 고정]으로 학생 실행을 제한합니다. 관리 모드를 켠 뒤 끄거나 키를 바꾸면 다시 승인해야 런처가 따라옵니다.
 
 `data/launcher/`(승인 이력·관리 키·기기 등록)는 배포 묶음에 넣지 않습니다.
+
+### 행사 사진 카드 운영
+
+1. A PC에 `EVENT_WIFI_SSID`와 `EVENT_WIFI_PASSWORD`를 모두 설정하고, `EVENT_PUBLIC_HOST`는 휴대폰에서 접속 가능한 호스트와 포트로 지정한다. 미지정 시 LAN IP를 사용한다. 서버 갱신 후 `uv sync`로 segno를 설치하고 서버를 재시작한다.
+2. A PC의 [사진 카드] 또는 `http://127.0.0.1:8081/photos/cards`에서 행사를 한 번 발급한다. **인쇄는 선택 사항**이다. 예비 카드가 필요하면 오전·오후 각 20장(A4 각 5쪽)을 인쇄한다.
+3. 학생 PC의 색칠 앱을 켜고 관제에서 [새로고침]을 누른다. 설정한 자리 번호와 승인 대기 목록을 대조한다. 학생 PC에서 [내 사진 받기]를 누르면 승인 전에는 6자리 확인 번호가 보인다. 모르는 요청을 해제한 뒤 [대기 중인 PC 일괄 승인]을 누른다. 충돌 시 잘못 설정한 앱을 끄고 해당 자리만 해제한 뒤 올바른 PC에서 다시 요청한다. 승인은 행사 동안 유지되며 Windows 사용자 변경이나 앱 설정 초기화 시 재승인이 필요하다.
+4. [오전 촬영 시작·전환]을 누른다. 학생은 자기 PC에서 [내 사진 받기] → 조·번호 확인 → 휴대폰 카메라로 ① 행사 Wi-Fi 연결 → ② 내 사진 받기 → 개별 사진 또는 ZIP 저장 → [닫기] 순으로 진행한다. Wi-Fi 설정이 빠지면 담당자가 연결을 도와준다. 사진 QR과 주소는 다른 사람과 공유하지 않는다.
+5. **촬영 중지 전에** 학생들이 화면 QR을 열어 사진을 받도록 한다. 중지하면 색칠 앱 QR은 숨겨지고 이미 연 휴대폰 페이지는 수령 종료 전까지 유효하다. 기기별 미전송 0장을 확인하고 카메라 닫기·기기 세션 종료·색칠 앱 `Ctrl+Shift+R` 초기화 후 오후 촬영을 시작한다. 학생은 새 조에서 버튼을 다시 누른다.
+6. 양쪽 조의 전송·수령이 끝나면 [수령 종료]를 확인한다. 기존 QR과 업로드가 만료되며 이미 받은 파일과 서버 원본은 남는다. 다음 행사는 다시 발급·승인한다.
+
+`data/photo_sessions.json`에 발급 정보와 현재 조가 저장된다. 재시작·재인쇄 때 보존한다. 사진은 `data/photos/{행사}/{am 또는 pm}/` 아래에 저장하며 기존 미분류 사진은 A PC에서만 관리한다. 발급 정보·카드 PDF·Wi-Fi 값·사진은 Git과 배포 ZIP에서 제외한다. 서버와 기기 앱을 함께 갱신한다.
 
 ### 사진 → AI 3D 운영
 

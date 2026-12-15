@@ -67,6 +67,7 @@ namespace Wonju.PaintApp
                 _scans.Begin(config);
             }
             ui.SetStudent(config.HasValidStudentId ? config.Id.ToString() : null);
+            ui.RegisterPhotoStation(config);
             ui.SubmitRequested += Submit;
             status.Changed += connected => ui.SetConnection(connected);
             StartCoroutine(status.Poll());

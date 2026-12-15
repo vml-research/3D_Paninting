@@ -19,10 +19,10 @@ JPEG_SIGNATURE = b"\xff\xd8\xff"
 
 
 class PhotoStore:
-    def __init__(self, photos_dir: Path, clock=datetime.now):
+    def __init__(self, photos_dir: Path, clock=datetime.now, *, lock=None):
         self.photos_dir = photos_dir
         self.clock = clock
-        self.lock = threading.Lock()
+        self.lock = lock or threading.Lock()
 
     def save(self, data: bytes, device: str, character_id: int) -> str:
         if re.fullmatch(DEVICE_RE, device) is None:
@@ -31,7 +31,9 @@ class PhotoStore:
             raise HTTPException(413, "사진이 4MB를 넘습니다.")
         if not data.startswith(JPEG_SIGNATURE):
             raise HTTPException(400, "JPEG 사진이 아닙니다.")
-        who = f"{character_id:02d}번" if 1 <= character_id <= 99 else "번호없음"
+        if not 1 <= character_id <= 99:
+            raise HTTPException(400, "캐릭터 번호가 올바르지 않습니다.")
+        who = f"{character_id:02d}번"
         stem = f"{who}_{self.clock().strftime('%Y%m%d-%H%M%S')}_{device}"
         with self.lock:
             self.photos_dir.mkdir(parents=True, exist_ok=True)
@@ -47,7 +49,11 @@ class PhotoStore:
         if not self.photos_dir.exists():
             return []
         files = sorted(self.photos_dir.glob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True)
-        return [p.name for p in files]
+        return [p.name for p in files if p.is_file() and not p.is_symlink() and re.fullmatch(PHOTO_NAME_RE, p.name)]
+
+    def list_all(self) -> list[str]:
+        files = sorted(self.photos_dir.rglob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True)
+        return [p.relative_to(self.photos_dir).as_posix() for p in files if p.is_file() and not p.is_symlink()]
 
     def list_for(self, character_id: int) -> list[str]:
         """한 번호(학생 PC)의 사진만, 최신 먼저."""
@@ -59,7 +65,7 @@ class PhotoStore:
         if re.fullmatch(PHOTO_NAME_RE, name) is None:
             raise HTTPException(404, "사진이 없습니다.")
         path = self.photos_dir / name
-        if not path.is_file():
+        if not path.is_file() or path.is_symlink():
             raise HTTPException(404, "사진이 없습니다.")
         return path
 
@@ -68,5 +74,5 @@ class PhotoStore:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
             for name in self.list_for(character_id):
-                archive.write(self.photos_dir / name, name)
+                archive.write(self.path_of(name), name)
         return buffer.getvalue()

@@ -13,6 +13,7 @@
     <TrustFile Condition="'$(TrustFile)' == ''">$(MSBuildThisFileDirectory)trust\release-public.json</TrustFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Art\*.jpg" LogicalName="cover.%(Filename).jpg" />
     <Compile Remove="Tests/**" />
     <None Remove="Tests/**" />
     <EmbeddedResource Include="$(TrustFile)" Condition="Exists('$(TrustFile)')" LogicalName="release-public.json" />

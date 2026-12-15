@@ -32,12 +32,20 @@ namespace PaintWorld.Launcher
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += (s, e) => Crash(dir, e.Exception);
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(dir, e.ExceptionObject as Exception);
                 RSAParameters trust;
                 try { trust = LauncherCore.LoadTrust(); }
                 catch (Exception e)
                 {
                     MessageBox.Show(e.Message, "PaintWorld 런처", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 1;
+                }
+                if (run == null && updated == null && SelfInstall.IsFreshDownload(dir))
+                {
+                    Application.Run(new SetupWizard(exe, trust)); // 방금 받은 EXE: 설치 마법사 (받은 폴더에는 아무것도 만들지 않음)
+                    return 0;
                 }
                 using (var core = new LauncherCore(dir, exe, trust))
                 {
@@ -48,6 +56,17 @@ namespace PaintWorld.Launcher
                 GC.KeepAlive(mutex);
             }
             return 0;
+        }
+
+        static int _crashed;
+
+        /// <summary>예상 못 한 오류: 기록하고 알린 뒤 끝낸다. 보이는 창 없이 남아 있으면 다시 실행해도 안 뜨고 지울 수도 없다.</summary>
+        static void Crash(string dir, Exception e)
+        {
+            if (Interlocked.Exchange(ref _crashed, 1) != 0) return;
+            try { new Logger(Path.Combine(dir, "logs")).Error($"처리하지 못한 오류로 런처를 끝냅니다: {e}"); } catch (Exception) { }
+            try { MessageBox.Show("런처에 오류가 나서 끕니다. 다시 실행해 주세요.\n" + e?.Message, "PaintWorld 런처", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch (Exception) { }
+            Environment.Exit(1);
         }
 
         public static string InstanceName(string dir) =>
@@ -254,6 +273,7 @@ namespace PaintWorld.Launcher
 
         void ShowMain()
         {
+            if (_exiting || _main.IsDisposed) return;
             if (!_main.Visible) _main.Show();
             if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
             _main.Activate();
@@ -261,7 +281,13 @@ namespace PaintWorld.Launcher
 
         void OnClosing(object sender, FormClosingEventArgs e)
         {
-            if (_exiting || e.CloseReason == CloseReason.WindowsShutDown) { Exit(); return; }
+            if (_exiting) return; // Exit()이 부른 Close
+            if (e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing)
+            {
+                Shutdown();
+                ExitThread();
+                return; // 닫기를 그대로 진행
+            }
             e.Cancel = true;
             if (_core.ManagementMode)
             {
@@ -270,18 +296,23 @@ namespace PaintWorld.Launcher
                 return;
             }
             if (_core.Busy && MessageBox.Show(_main, "앱을 받는 중이에요. 런처를 끌까요?", "PaintWorld 런처", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            Exit();
+            _ui.Post(_ => Exit(), null); // FormClosing 안에서 Close를 다시 부르면 닫히는 중인 창이 먼저 정리돼 오류가 난다
         }
 
-        void Exit()
+        void Shutdown()
         {
-            if (_exiting) return;
             _exiting = true;
             _ipcStop.Cancel();
             _tray.Visible = false;
             _tray.Dispose();
             _core.Dispose();
-            _main.Close();
+        }
+
+        void Exit()
+        {
+            if (_exiting) return;
+            Shutdown();
+            if (!_main.IsDisposed) _main.Close();
             ExitThread();
         }
     }

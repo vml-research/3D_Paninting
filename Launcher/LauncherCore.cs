@@ -124,6 +124,14 @@ namespace PaintWorld.Launcher
                     Log.Error("저장된 승인 목록을 확인하지 못했습니다: " + e.Message);
                 }
             }
+            // 서명 목록의 런처로 바뀐 EXE(자기 업데이트·검증된 수동 교체)는 설치 확인을 다시 받지 않는다
+            if (Config != null && Accepted != null && Accepted.Launcher.Sha256 == OwnSha && Config.ConfirmedCode.Length > 0
+                && Config.ConfirmedCode != OwnCode && Config.ConfirmedServer == Config.ServerUrl && Config.ConfirmedPcId == Config.PcId)
+            {
+                Log.Info($"승인된 런처로 바뀌어 설치 확인을 이어받습니다: {Config.ConfirmedCode} → {OwnCode}");
+                Config.ConfirmedCode = OwnCode;
+                SaveConfig();
+            }
             if (Accepted != null)
                 foreach (var app in Accepted.AvailableApps)
                     if (_installer.Recover(app.Folder)) Log.Warn($"{app.Name}: 교체 도중 멈춰 이전 정상본으로 되돌렸습니다.");
@@ -408,7 +416,6 @@ namespace PaintWorld.Launcher
                 }
                 else
                 {
-                    rt.StudentStarted = true;
                     if (!await Install(app, null, CancellationToken.None, student: true).ConfigureAwait(false)) return false;
                 }
             }
@@ -519,6 +526,7 @@ namespace PaintWorld.Launcher
             if (!await _gate.WaitAsync(0).ConfigureAwait(false)) return Fail(app.Id, "다른 앱을 받는 중이에요. 잠시만요.");
             using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token))
             {
+                rt.StudentStarted = student;
                 rt.Cancel = cts;
                 rt.Message = null;
                 try
@@ -579,6 +587,7 @@ namespace PaintWorld.Launcher
                 finally
                 {
                     rt.Cancel = null;
+                    rt.StudentStarted = false;
                     rt.Stage = null;
                     _gate.Release();
                     Raise();

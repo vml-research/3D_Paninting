@@ -70,14 +70,19 @@ class LauncherDist:
         path = self.root / "releases" / release_id / name
         return path if path.is_file() else None
 
-    def launcher_zip(self, pc_id: int, server_url: str) -> bytes | None:
-        """처음 설치용: 승인된 런처 EXE + launcher.json(주소·번호·관리자 잠금). 설치 확인 상태·설치 ID는 넣지 않습니다."""
+    def launcher_exe(self) -> Path | None:
+        """지금 승인된 런처 EXE (설치 마법사로 바로 실행하는 파일)."""
         payload = self.current()
         if payload is None:
             return None
         rid, name = payload["launcher"]["url"].rsplit("/", 2)[-2:]
-        exe = self.file_path(rid, name)
-        if exe is None:
+        return self.file_path(rid, name)
+
+    def launcher_zip(self, pc_id: int, server_url: str) -> bytes | None:
+        """처음 설치용: 승인된 런처 EXE + launcher.json(주소·번호·관리자 잠금). 설치 확인 상태·설치 ID는 넣지 않습니다."""
+        payload = self.current()
+        exe = self.launcher_exe()
+        if payload is None or exe is None:
             return None
         config = {"serverUrl": server_url, "pcId": pc_id, "adminCodeHash": payload["adminCodeHash"], "installRoot": ""}
         buffer = io.BytesIO()

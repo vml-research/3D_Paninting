@@ -65,6 +65,7 @@ namespace Wonju.PaintApp.UI
 
         UIFactory ui;
         Text studentLabel;
+        RectTransform _receivePhotos;
         Image statusIcon;
         Text statusText;
         IconButton doneButton;
@@ -77,6 +78,8 @@ namespace Wonju.PaintApp.UI
         Image currentColor;
         readonly List<(Color color, Image outline)> swatches = new();
         SubmitDialog dialog;
+        PhotoDialog photos;
+        public void RegisterPhotoStation(AppConfig config) => StartCoroutine(photos.Register(config));
         RenderTexture frontPreview, backPreview;
         RectTransform toast;
         Text toastText;
@@ -142,6 +145,7 @@ namespace Wonju.PaintApp.UI
             frontPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewFront", antiAliasing = 4 };
             backPreview = new RenderTexture(488, 540, 24) { name = "SubmitPreviewBack", antiAliasing = 4 };
             dialog = SubmitDialog.Create(canvas, ui, frontPreview, backPreview);
+            photos = PhotoDialog.Create(canvas, ui, () => SetPaintingEnabled(true));
             dialog.Submitted += OnSubmit;
             dialog.Closed += () => SetPaintingEnabled(true);
 
@@ -193,8 +197,15 @@ namespace Wonju.PaintApp.UI
         }
 
         /// <summary>왼쪽 위 표시. null이면 "색칠하기"만 보입니다.</summary>
-        public void SetStudent(string studentId) =>
+        public void SetStudent(string studentId)
+        {
             studentLabel.text = string.IsNullOrEmpty(studentId) ? "색칠하기" : $"학생 {studentId} · 색칠하기";
+            PlaceReceivePhotos();
+        }
+
+        // 내 사진 받기 버튼은 학생 이름 글자 바로 오른쪽 (왼쪽 도구 막대·가운데 단계 표시와 겹치지 않게)
+        void PlaceReceivePhotos() =>
+            _receivePhotos.anchoredPosition = new Vector2(32f + studentLabel.preferredWidth + 20f, -26f);
 
         /// <summary>서버 연결 표시. null이면 숨깁니다 (아직 확인 전).</summary>
         public void SetConnection(bool? connected)
@@ -214,6 +225,7 @@ namespace Wonju.PaintApp.UI
         public void ResetRound()
         {
             doneButton.SetLabel("완료");
+            photos.Close();
             if (dialog.IsOpen) dialog.Close();
             dialog.ClearNickName();
             SetMode(FirstMode);
@@ -364,6 +376,16 @@ namespace Wonju.PaintApp.UI
                 "", 26, true, UIStyle.Ink, TextAnchor.MiddleLeft);
             _coinText.raycastTarget = false;
             coins.gameObject.SetActive(_rig != null);
+
+            var receive = _receivePhotos = UIFactory.Rect("ReceivePhotos", canvas, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                Vector2.zero, new Vector2(170f, 52f));
+            PlaceReceivePhotos();
+            TextButton(receive, "내 사진 받기", () =>
+            {
+                if (!_inputEnabled || dialog.IsOpen) return;
+                SetPaintingEnabled(false);
+                photos.Open();
+            }, 24, true).SetNormalColors(UIStyle.Hover, UIStyle.Accent);
 
             var status = UIFactory.Rect("Status", canvas, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-260f, -36f), new Vector2(150f, 40f));
             statusIcon = UIFactory.IconImage(UIFactory.Rect("Icon", status, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(28f, 28f)), icons.wifi, UIStyle.Good);
@@ -548,10 +570,10 @@ namespace Wonju.PaintApp.UI
             return button;
         }
 
-        IconButton TextButton(RectTransform rect, string text, Action clicked)
+        IconButton TextButton(RectTransform rect, string text, Action clicked, int size = 18, bool bold = false)
         {
             var background = ui.RoundedImage(rect, Color.clear, 12f);
-            var label = ui.Label(UIFactory.Stretch("Label", rect), text, 18, false, UIStyle.Ink);
+            var label = ui.Label(UIFactory.Stretch("Label", rect), text, size, bold, UIStyle.Ink);
             var button = rect.gameObject.AddComponent<IconButton>();
             button.Init(background, null, label, text);
             button.Clicked += clicked;
