@@ -21,7 +21,10 @@
     "candy_cane_01",
     "balloon_01",
     "flower_01",
-    "ice_cream_01"
+    "ice_cream_01",
+    "angel_wings_01",
+    "devil_wings_01",
+    "butterfly_wings_01"
   ],
   "knownBones": [
     "Head",

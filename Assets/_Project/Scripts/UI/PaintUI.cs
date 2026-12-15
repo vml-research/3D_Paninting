@@ -101,11 +101,12 @@ namespace Wonju.PaintApp.UI
         readonly List<IconButton> _categoryButtons = new();
         RectTransform _drawerViewport;
 
-        /// <summary>기본 장식 분류 탭: 이름과 들어가는 AccessoryDatabase 분류. 날개는 몸 탭에 들어갑니다.</summary>
+        /// <summary>기본 장식 분류 탭: 이름과 들어가는 AccessoryDatabase 분류. 날개는 가장 비싼 장식이라 따로 둡니다.</summary>
         static readonly (string label, string[] categories)[] Categories =
         {
             ("머리", new[] { "head" }),
-            ("몸·꼬리", new[] { "body", "tail", "wings" }),
+            ("몸·꼬리", new[] { "body", "tail" }),
+            ("날개", new[] { "wings" }),
             ("손", new[] { "hand" }),
         };
 
@@ -565,8 +566,8 @@ namespace Wonju.PaintApp.UI
             _scanTab = TextButton(UIFactory.Rect("ScanTab", _drawer, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(144f, 44f)), "스캔", () => SetDrawerTab(true));
             _drawerMessage = ui.Label(UIFactory.Rect("Message", _drawer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(300f, 40f)), "", 18, false, UIStyle.Quiet);
 
-            // 기본 장식의 분류 탭 (머리 / 몸·꼬리 / 손)
-            const float tabWidth = (296f - 2f * 4f) / 3f;
+            // 기본 장식의 분류 탭 (머리 / 몸·꼬리 / 날개 / 손)
+            float tabWidth = (296f - (Categories.Length - 1) * 4f) / Categories.Length;
             for (int i = 0; i < Categories.Length; i++)
             {
                 int index = i;

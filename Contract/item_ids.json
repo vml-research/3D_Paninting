@@ -166,6 +166,27 @@
                 "Right_Hand_Socket",
                 "Left_Hand_Socket"
             ]
+        },
+        {
+            "itemId": "angel_wings_01",
+            "displayName": "천사 날개",
+            "allowedBones": [
+                "Chest"
+            ]
+        },
+        {
+            "itemId": "butterfly_wings_01",
+            "displayName": "나비 날개",
+            "allowedBones": [
+                "Chest"
+            ]
+        },
+        {
+            "itemId": "devil_wings_01",
+            "displayName": "악마 날개",
+            "allowedBones": [
+                "Chest"
+            ]
         }
     ]
 }

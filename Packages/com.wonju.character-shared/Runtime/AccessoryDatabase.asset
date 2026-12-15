@@ -267,3 +267,36 @@ MonoBehaviour:
     defaultPosition: {x: -0, y: 0, z: -0}
     defaultRotation: {x: 0, y: 90, z: 90}
     defaultScale: 1
+  - itemId: angel_wings_01
+    displayName: "\uCC9C\uC0AC \uB0A0\uAC1C"
+    category: wings
+    price: 50
+    prefab: {fileID: 710792676357381659, guid: e058542d68d05c3448290ce8c08dd989, type: 3}
+    icon: {fileID: 21300000, guid: 0b4f50da3fe737f418991da43989090d, type: 3}
+    allowedBones:
+    - Chest
+    defaultPosition: {x: -0, y: 0.0895, z: -0.0929}
+    defaultRotation: {x: 3.6522, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: butterfly_wings_01
+    displayName: "\uB098\uBE44 \uB0A0\uAC1C"
+    category: wings
+    price: 50
+    prefab: {fileID: 6421774788331195156, guid: 0c8b52796028be543b363064347d58ac, type: 3}
+    icon: {fileID: 21300000, guid: 0d2bc5480ea91e2439cd6b80a5c048d9, type: 3}
+    allowedBones:
+    - Chest
+    defaultPosition: {x: -0, y: 0.0895, z: -0.0929}
+    defaultRotation: {x: 3.6522, y: 0, z: 0}
+    defaultScale: 1
+  - itemId: devil_wings_01
+    displayName: "\uC545\uB9C8 \uB0A0\uAC1C"
+    category: wings
+    price: 50
+    prefab: {fileID: 5800291308606282602, guid: b234842e68af40d40b6b96567e06f79b, type: 3}
+    icon: {fileID: 21300000, guid: aa5dfa22bdf0f4342b8d2a06f664f8c8, type: 3}
+    allowedBones:
+    - Chest
+    defaultPosition: {x: -0, y: 0.0895, z: -0.0929}
+    defaultRotation: {x: 3.6522, y: 0, z: 0}
+    defaultScale: 1

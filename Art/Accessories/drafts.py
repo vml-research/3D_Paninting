@@ -575,6 +575,107 @@ def ice_cream_01(body: Body) -> bpy.types.Object:
     return finish("ice_cream_01", bm, s, ["Brown", "Pink", "Red"], "아이스크림", HAND_BONES, "hand")
 
 
+# 날개: 원점 = 등의 날갯죽지 사이 표면 (Chest). 두 날개는 판 모양이고, 등에서 옆으로 펼친 채 뒤로 조금 젖혀
+# 정면에서도 보이게 합니다. 가장 긴 변 0.5m(VR에서 다른 사람 시야를 가리지 않게), 면 2000개 이하.
+WING_HEIGHT = 0.55   # 등 뿌리 높이 (m)
+WING_SINK = 0.012    # 뿌리를 등에 묻는 깊이
+
+
+def wing_root(body: Body) -> Vector:
+    hit, _ = body.surface(Vector((body.hips.x, body.hips.y, WING_HEIGHT)), Vector((0, 1, 0)))
+    return hit
+
+
+def wing_frame(root: Vector, side: int, sweep_deg: float) -> Matrix:
+    """한쪽 날개 판의 좌표계: 로컬 x = 바깥(옆으로 펴고 sweep만큼 뒤로), 로컬 z = 위, 두께 = 로컬 y."""
+    sweep = math.radians(sweep_deg)
+    outward = Vector((side * math.cos(sweep), math.sin(sweep), 0.0))
+    return frame_axes(root + Vector((side * 0.025, -WING_SINK, 0.0)), outward, Vector((0, 0, 1)))
+
+
+def flat_ngons(bm: bmesh.types.BMesh) -> None:
+    """오목한 외곽선 판의 큰 면을 Blender에서 미리 삼각형으로 나눕니다 (Unity가 오목한 면을 잘못 나누지 않게)."""
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
+
+
+def scallops(start: Vector, end: Vector, count: int, bulge: float, center: Vector, samples: int = 5) -> list[Vector]:
+    """start → end 사이를 count개의 둥근 혹(bulge > 0, center 반대쪽으로)이나 오목한 호(bulge < 0)로 잇는 점들 (end 제외)."""
+    out = []
+    direction = end - start
+    normal = Vector((direction.y, -direction.x))
+    if normal.dot((start + end) / 2 - center) < 0:
+        normal = -normal
+    normal.normalize()
+    for k in range(count):
+        a = start + direction * (k / count)
+        b = start + direction * ((k + 1) / count)
+        control = (a + b) / 2 + normal * bulge * 2
+        out += bezier(a, control, b, samples + 1)[:-1]
+    return out
+
+
+def angel_wings_01(body: Body) -> bpy.types.Object:
+    """천사 날개: 크림색 깃털 날개 한 쌍. 위 가장자리는 부드럽게 솟고 아래는 깃털 끝이 둥글게 늘어섭니다."""
+    bm = bmesh.new()
+    root = wing_root(body)
+    tip, bottom = Vector((0.21, 0.15)), Vector((0.035, -0.1))
+    center = Vector((0.08, 0.05))
+    outline = bezier(Vector((0.0, 0.03)), Vector((0.05, 0.18)), tip, 9)[:-1]
+    outline += scallops(tip, bottom, 5, 0.018, center)
+    outline += [bottom, Vector((0.0, -0.035))]
+    outline = list(reversed(outline))  # 반시계
+    for side in (-1, 1):
+        slab(bm, outline, 0.016, wing_frame(root, side, 20), 0, bevel=0.005)
+    flat_ngons(bm)
+    return finish("angel_wings_01", bm, root, ["Cream"], "천사 날개", ["Chest"], "wings")
+
+
+def devil_wings_01(body: Body) -> bpy.types.Object:
+    """악마 날개: 박쥐 날개. 검은 뼈대(팔과 손가락 세 개) 사이에 빨간 막이 오목하게 걸립니다."""
+    bm = bmesh.new()
+    root = wing_root(body)
+    wrist = Vector((0.1, 0.165))
+    tips = [Vector((0.23, 0.12)), Vector((0.2, 0.0)), Vector((0.13, -0.075)), Vector((0.04, -0.075))]
+    outline = [Vector((0.0, 0.04)), wrist]
+    for a, b in zip(tips, tips[1:]):
+        outline += scallops(a, b, 1, -0.022, wrist, samples=6)
+    outline += [tips[-1], Vector((0.0, -0.03))]
+    outline = list(reversed(outline))
+    for side in (-1, 1):
+        frame = wing_frame(root, side, 20)
+        slab(bm, outline, 0.012, frame, 1, bevel=0.004)
+
+        def world(p: Vector, frame: Matrix = frame) -> Vector:
+            return frame @ Vector((p.x, 0.0, p.y))
+
+        tube(bm, [world(Vector((0.0, 0.04))), world(Vector((0.05, 0.12))), world(wrist)], [0.013, 0.012, 0.011], 8, 0)
+        tube(bm, [world(wrist), world(wrist + Vector((-0.004, 0.03)))], [0.008, 0.002], 6, 0)  # 손목 발톱
+        for t in tips:
+            tube(bm, [world(wrist), world((wrist + t) / 2), world(t)], [0.009, 0.007, 0.005], 6, 0)
+    flat_ngons(bm)
+    return finish("devil_wings_01", bm, root, ["Dark", "Red"], "악마 날개", ["Chest"], "wings")
+
+
+def butterfly_wings_01(body: Body) -> bpy.types.Object:
+    """나비 날개: 둥근 보라 윗날개 밑에 겹친 분홍 아랫날개, 윗날개 뒷면에 노란 점 두 개."""
+    bm = bmesh.new()
+    root = wing_root(body)
+    upper = rounded_polygon([Vector((0.0, 0.03)), Vector((0.06, 0.19)), Vector((0.21, 0.2)), Vector((0.22, 0.07)), Vector((0.04, 0.0))], 0.06, 4)
+    lower = rounded_polygon([Vector((0.0, 0.04)), Vector((0.15, 0.01)), Vector((0.135, -0.11)), Vector((0.05, -0.14))], 0.05, 5)
+    spots = [(Vector((0.15, 0.13)), 0.026), (Vector((0.09, 0.07)), 0.016)]
+    for side in (-1, 1):
+        frame = wing_frame(root, side, 15)
+        # 거울 쪽 날개는 로컬 +y가 앞을 보므로, 등 뒤(+Y)를 향하는 쪽을 따로 구합니다.
+        back = 1.0 if frame.col[1].to_3d().y > 0 else -1.0
+        slab(bm, upper, 0.012, frame, 0, bevel=0.004)
+        slab(bm, lower, 0.012, frame @ Matrix.Translation((0.0, -0.004 * back, 0.0)), 1, bevel=0.004)  # 윗날개 밑으로
+        for center, radius in spots:
+            spot = rounded_polygon([center + Vector((dx, dy)) * radius for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], radius, 2)
+            slab(bm, spot, 0.004, frame @ Matrix.Translation((0.0, 0.0085 * back, 0.0)), 2, bevel=0.0015)
+    flat_ngons(bm)
+    return finish("butterfly_wings_01", bm, root, ["Purple", "Pink", "Yellow"], "나비 날개", ["Chest"], "wings")
+
+
 DRAFTS = {
     "cat_ears_01": cat_ears_01,
     "dog_ears_01": dog_ears_01,
@@ -593,6 +694,9 @@ DRAFTS = {
     "balloon_01": balloon_01,
     "flower_01": flower_01,
     "ice_cream_01": ice_cream_01,
+    "angel_wings_01": angel_wings_01,
+    "devil_wings_01": devil_wings_01,
+    "butterfly_wings_01": butterfly_wings_01,
 }
 
 

@@ -101,6 +101,9 @@
 | `balloon_01` | 풍선 | `Right_Hand_Socket`, `Left_Hand_Socket` |
 | `flower_01` | 꽃 | `Right_Hand_Socket`, `Left_Hand_Socket` |
 | `ice_cream_01` | 아이스크림 | `Right_Hand_Socket`, `Left_Hand_Socket` |
+| `angel_wings_01` | 천사 날개 | `Chest` |
+| `devil_wings_01` | 악마 날개 | `Chest` |
+| `butterfly_wings_01` | 나비 날개 | `Chest` |
 
 프리팹 규칙: 루트 원점이 본에 붙는 지점, 렌더러 1개(재질별 서브메쉬), 콜라이더 없음, 셰이더 `Wonju/CharacterPaint`, 재질은 팔레트(`Accessories/Materials/Accessory_*.mat`)만.
 

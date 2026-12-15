@@ -1,6 +1,45 @@
 {
   "items": [
     {
+      "itemId": "angel_wings_01",
+      "displayName": "천사 날개",
+      "category": "wings",
+      "bones": [
+        "Chest"
+      ],
+      "position": [
+        0.0,
+        0.55,
+        -0.09648
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Cream"
+      ],
+      "triangles": 832,
+      "boundsMin": [
+        -0.22565,
+        -0.1,
+        -0.06644
+      ],
+      "boundsMax": [
+        0.22565,
+        0.15469,
+        0.01781
+      ],
+      "support": [
+        0.3188,
+        0.43395,
+        0.17132,
+        0.3188
+      ]
+    },
+    {
       "itemId": "balloon_01",
       "displayName": "풍선",
       "category": "hand",
@@ -119,6 +158,47 @@
         0.26527,
         0.08877,
         0.26407
+      ]
+    },
+    {
+      "itemId": "butterfly_wings_01",
+      "displayName": "나비 날개",
+      "category": "wings",
+      "bones": [
+        "Chest"
+      ],
+      "position": [
+        0.0,
+        0.55,
+        -0.09648
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Purple",
+        "Pink",
+        "Yellow"
+      ],
+      "triangles": 1720,
+      "boundsMin": [
+        -0.23576,
+        -0.12866,
+        -0.04985
+      ],
+      "boundsMax": [
+        0.23576,
+        0.1961,
+        0.01614
+      ],
+      "support": [
+        0.36054,
+        0.43417,
+        0.24439,
+        0.36054
       ]
     },
     {
@@ -317,6 +397,46 @@
         0.36953,
         0.03183,
         0.04876
+      ]
+    },
+    {
+      "itemId": "devil_wings_01",
+      "displayName": "악마 날개",
+      "category": "wings",
+      "bones": [
+        "Chest"
+      ],
+      "position": [
+        0.0,
+        0.55,
+        -0.09648
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Dark",
+        "Red"
+      ],
+      "triangles": 904,
+      "boundsMin": [
+        -0.24338,
+        -0.07614,
+        -0.07101
+      ],
+      "boundsMax": [
+        0.24338,
+        0.19525,
+        0.02422
+      ],
+      "support": [
+        0.30287,
+        0.43462,
+        0.19641,
+        0.30287
       ]
     },
     {
