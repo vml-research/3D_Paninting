@@ -31,6 +31,11 @@ API (규약)
     GET  /download/PaintApp_base.zip 자동 업데이트용 공용 색칠 앱 (PC별 파일 없음, version.txt = /api/paintapp version)
     GET  /api/gameclient             게임(데스크톱 클라이언트) 빌드 정보 (available, sizeMB, builtAt)
     GET  /download/GameClient_{n}.zip  PC 번호 n용 게임 (게임_시작.bat에 서버 주소·-characterId n)
+    GET  /api/launcher               학생 PC 런처 승인 목록 (서명, 지시서 042). 승인 전 404
+    GET  /download/launcher/{releaseId}/{file}  승인 이력의 묶음 파일 (관리 모드는 다운로드 허가 필요)
+    GET  /download/Launcher_{n}.zip  처음 설치용 런처 (EXE + launcher.json)
+    POST /api/launcher/register|report  관리 모드 런처 등록·상태 보고 (지시서 043, 기기 키 서명)
+    GET  /launcher/manage            서버 PC 전용 학생 PC 관리 화면
 
 이전 API (색칠 앱을 /api/character로 옮기면 제거)
     POST /api/texture, GET /textures/{studentId}.png, GET /api/players
@@ -51,13 +56,16 @@ from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Path as PathParam, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 
 import contract
 import photo_pages
 from logs import DeviceLogs, MAX_BODY
 from paintapp_dist import GameClientDist, PaintAppDist
 from photos import MAX_PHOTO, PhotoStore
+from launcher_dist import LauncherDist
+from launcher_management import LauncherManagement
+from launcher_release import DEFAULT_LAUNCHER_DIR
 from points import PointsStore
 from scans import (MAX_LIBRARY, MAX_PHOTO_BYTES, SCAN_EXTENSIONS, Converter, LibraryFullError,
                    ScanJobs, WorkerClient, WorkerUnavailableError, blender_converter, find_blender)
@@ -176,7 +184,8 @@ def _is_int(value) -> bool:
 
 def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path: Path = DEFAULT_ITEM_IDS,
                paintapp_dir: Path = DEFAULT_PAINTAPP_DIR, *, worker=None, clock=time.monotonic,
-               gameclient_dir: Path = DEFAULT_GAMECLIENT_DIR) -> FastAPI:
+               gameclient_dir: Path = DEFAULT_GAMECLIENT_DIR, launcher_dir: Path = DEFAULT_LAUNCHER_DIR,
+               launcher_key: Path | None = None, launcher_clock=time.time, launcher_backup: Path | None = None) -> FastAPI:
     app = FastAPI(title="Paint Server")
     store = PlayerStore(data_dir)
     characters = CharacterStore(data_dir)
@@ -196,6 +205,10 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
     app.state.jobs = jobs
     device_logs = DeviceLogs(data_dir / "logs")
     photos = PhotoStore(data_dir / "photos")
+    launcher = LauncherDist(data_dir)
+    management = LauncherManagement(data_dir, launcher, clock=launcher_clock, key_path=launcher_key, backup_root=launcher_backup)
+    management.build_dirs = {"paintapp_dir": paintapp_dir, "gameclient_dir": gameclient_dir, "launcher_dir": launcher_dir}
+    app.state.launcher_management = management
     paintapp = PaintAppDist(paintapp_dir, data_dir / "dist")
     gameclient = GameClientDist(gameclient_dir, data_dir / "dist_game")
 
@@ -554,6 +567,142 @@ def create_app(data_dir: Path, converter: Converter | None = None, item_ids_path
             raise HTTPException(404, "텍스처가 없습니다.")
         return Response(data, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
+    # ───────────────────────── 학생 PC 런처 (지시서 042·043) ─────────────────────────
+
+    @app.get("/api/launcher")
+    def launcher_manifest():
+        doc = launcher.manifest()
+        if doc is None:
+            raise HTTPException(404, "승인된 런처 배포가 없습니다.")
+        return JSONResponse(doc, headers={"Cache-Control": "no-store"})
+
+    @app.get("/download/launcher/{release_id}/{name}")
+    def launcher_file(release_id: str, name: str, device: str = "", grant: str = ""):
+        path = launcher.file_path(release_id, name)
+        if path is None:
+            raise HTTPException(404, "승인된 배포 파일이 아닙니다.")
+        headers = {"Cache-Control": "no-store", "Content-Length": str(path.stat().st_size)}
+        if not management.required():
+            return FileResponse(path, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+        token = management.open_stream(device, grant, release_id, name)
+
+        async def body():
+            try:
+                with path.open("rb") as f:
+                    while chunk := await run_in_threadpool(f.read, 1024 * 1024):
+                        yield chunk
+            finally:
+                management.close_stream(token)
+        return StreamingResponse(body(), media_type="application/octet-stream", headers=headers)
+
+    @app.get("/download/Launcher_{pc_id}.zip")
+    def launcher_zip(pc_id: int, request: Request):
+        if not 1 <= pc_id <= MAX_PC_ID:
+            raise HTTPException(400, f"PC 번호는 1~{MAX_PC_ID}입니다.")
+        data = launcher.launcher_zip(pc_id, str(request.base_url).rstrip("/"))
+        if data is None:
+            raise HTTPException(404, "승인된 런처가 없습니다. 서버 PC에서 launcher_release.py approve를 먼저 하세요.")
+        log.info("런처 받기: PC %d", pc_id)
+        return Response(data, media_type="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="Launcher_{pc_id:02d}.zip"', "Cache-Control": "no-store"})
+
+    @app.post("/api/launcher/register")
+    async def launcher_register(request: Request):
+        return await run_in_threadpool(management.register, await request.body())
+
+    @app.post("/api/launcher/report")
+    async def launcher_report(request: Request):
+        return await run_in_threadpool(management.report, await request.body())
+
+    def require_manage(request: Request):
+        if not can_manage_scans(request):
+            raise HTTPException(403, "서버 PC에서만 사용할 수 있습니다.")
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        if host not in {"127.0.0.1", "localhost", "::1"}:
+            raise HTTPException(403, "서버 PC의 127.0.0.1 주소로 여세요.")
+
+    manage_headers = {"Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+                      "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"}
+
+    @app.get("/launcher/manage")
+    def launcher_manage_page(request: Request):
+        require_manage(request)
+        return FileResponse(STATIC_DIR / "launcher-management.html", media_type="text/html; charset=utf-8", headers=manage_headers)
+
+    @app.get("/launcher/manage.{ext}")
+    def launcher_manage_asset(ext: str, request: Request):
+        require_manage(request)
+        types = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"}
+        if ext not in types:
+            raise HTTPException(404, "없는 파일입니다.")
+        return FileResponse(STATIC_DIR / f"launcher-management.{ext}", media_type=types[ext], headers=manage_headers)
+
+    @app.get("/api/launcher/manage/status")
+    def launcher_manage_status(request: Request):
+        require_manage(request)
+        return JSONResponse(management.status(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/launcher/manage/action")
+    async def launcher_manage_action(request: Request):
+        require_manage(request)
+        origin = request.headers.get("origin")
+        if origin and origin.rstrip("/") != f"{request.url.scheme}://{request.headers.get('host')}":
+            raise HTTPException(403, "다른 출처의 요청입니다.")
+        management.check_csrf(request.headers.get("x-csrf-token", ""))
+        body = await request.body()
+        if len(body) > 16 * 1024:
+            raise HTTPException(413, "요청이 너무 큽니다.")
+        try:
+            data = json.loads(body)
+        except ValueError as e:
+            raise HTTPException(400, "JSON을 읽지 못했습니다.") from e
+        if not isinstance(data, dict):
+            raise HTTPException(400, "JSON 객체가 필요합니다.")
+        result = await run_in_threadpool(management.action, data)
+        log.info("런처 관리: %s", data.get("action"))
+        return result
+
+    # 서버 PC 이전용 묶음 (VR 저장소 Builds/Dist에서 만든 zip을 data/share/에 둔다). 페이지에 링크하지 않는다: 학생 데이터가 들어 있음.
+    @app.get("/download/PaintWorldServer.zip")
+    def server_bundle():
+        path = data_dir / "share" / "PaintWorldServer.zip"
+        if not path.is_file():
+            raise HTTPException(404, "서버 묶음이 없습니다.")
+        return FileResponse(path, media_type="application/zip", filename=path.name)
+
+    # ───────────────────────── 이전 API ─────────────────────────
+
+    @app.get("/api/players")
+    def players():
+        return {"players": store.list()}
+
+    @app.post("/api/texture")
+    async def upload_texture(
+        studentId: Annotated[str, Form(pattern=ID_PATTERN)],
+        characterId: Annotated[str, Form(pattern=ID_PATTERN)],
+        file: Annotated[UploadFile, File()],
+    ):
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"파일이 {MAX_UPLOAD_BYTES // (1024 * 1024)}MB를 넘습니다.")
+        size = read_png_size(data)
+        if size is None:
+            raise HTTPException(400, "PNG 파일이 아닙니다.")
+        if size != (TEXTURE_SIZE, TEXTURE_SIZE):
+            raise HTTPException(400, f"텍스처는 {TEXTURE_SIZE}x{TEXTURE_SIZE}이어야 합니다. (받은 크기 {size[0]}x{size[1]})")
+
+        player = await run_in_threadpool(store.save_texture, studentId, characterId, data)
+        log.info("업로드: 학생 %s, 캐릭터 %s, v%d, %d KB", studentId, characterId, player["version"], len(data) // 1024)
+        return player
+
+    @app.get("/textures/{studentId}.png")
+    def texture(studentId: Annotated[str, PathParam(pattern=ID_PATTERN)]):
+        # 파일을 열어 둔 채 응답하지 않고 바로 메모리로 읽습니다. 응답 도중 새 업로드가 이전 파일을 지워도 안전합니다.
+        data = store.read_texture(studentId)
+        if data is None:
+            raise HTTPException(404, "텍스처가 없습니다.")
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
     return app
 
 
@@ -565,6 +714,7 @@ def main() -> None:
     parser.add_argument("--blender", default=None, help="blender.exe 경로 (기본: 환경 변수 BLENDER → 기본 설치 위치 → PATH)")
     parser.add_argument("--paintapp-dir", type=Path, default=DEFAULT_PAINTAPP_DIR, help="/download로 나눠 줄 색칠 앱 빌드 폴더")
     parser.add_argument("--gameclient-dir", type=Path, default=DEFAULT_GAMECLIENT_DIR, help="/download로 나눠 줄 게임(데스크톱 클라이언트) 빌드 폴더")
+    parser.add_argument("--launcher-dir", type=Path, default=DEFAULT_LAUNCHER_DIR, help="런처 배포 준비가 읽을 런처 빌드 폴더 (지시서 042)")
     args = parser.parse_args()
 
     import uvicorn
@@ -573,7 +723,7 @@ def main() -> None:
     blender = args.blender or find_blender()
     log.info("Blender: %s", blender)
     uvicorn.run(create_app(args.data_dir, blender_converter(blender), paintapp_dir=args.paintapp_dir,
-                           gameclient_dir=args.gameclient_dir), host=args.host, port=args.port)
+                           gameclient_dir=args.gameclient_dir, launcher_dir=args.launcher_dir), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

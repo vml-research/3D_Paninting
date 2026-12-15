@@ -24,6 +24,7 @@ Quest VR 앱은 같은 담당자의 저장소 `PaintWorld`(https://github.com/vm
 2. 폴더째 각 PC에 복사하고 `config.json`의 `studentId`를 그 PC 번호로 바꿉니다. 자세한 내용은 빌드 폴더의 `사용법.txt`
 3. 운영자 단축키: `Ctrl+Shift+R` 회차 초기화, `Ctrl+Shift+Q` 종료
 4. 행사 전 부하 확인: 운영 PC에서 서버를 켜고 `cd Server && uv run load_test.py --server http://<운영 PC IP>:8081`
+5. **런처(추천, 지시서 042·043):** 학생 PC는 `Launcher/`의 런처 하나로 승인된 색칠 앱·게임을 받고 업데이트합니다. 빌드 `Launcher\build.ps1`, 배포 준비·승인·관리 화면은 `Server/README.md` "학생 PC 런처".
 
 ## 장식 조절
 

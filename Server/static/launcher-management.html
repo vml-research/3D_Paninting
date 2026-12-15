@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>학생 PC 관리</title>
+<link rel="stylesheet" href="/launcher/manage.css">
+<script src="/launcher/manage.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>학생 PC 관리</h1>
+  <p id="headline" class="quiet">불러오는 중…</p>
+</header>
+<main>
+  <section id="counts" class="counts" aria-label="상태별 수"></section>
+  <p id="message" role="status" class="message"></p>
+
+  <section class="bar" aria-label="배포">
+    <button data-act="prepare">배포 준비</button>
+    <select id="candidate" aria-label="승인할 후보"></select>
+    <button data-act="approve">배포 승인</button>
+    <button data-act="update-all">전체 업데이트</button>
+    <button data-act="update-selected">선택 업데이트</button>
+    <button data-act="retry">실패 재시도</button>
+  </section>
+
+  <section class="bar" aria-label="행사 운영">
+    <label>체험 단계 <select id="phase"></select></label>
+    <button data-act="freeze">행사 버전 고정</button>
+    <button data-act="unfreeze">고정 해제</button>
+    <button data-act="window">등록 받기 (10분)</button>
+    <button data-act="approve-window">창 안 신청 일괄 승인</button>
+    <button data-act="close-window">등록 창 닫기</button>
+  </section>
+
+  <details class="bar-details">
+    <summary>설정 · 관리 모드 · 승인 상세</summary>
+    <div class="bar">
+      <label>대상 번호 <input id="targets" size="24" placeholder="1-20"></label>
+      <button data-act="targets">대상 저장</button>
+      <label>동시 다운로드 <input id="concurrency" type="number" min="1" max="20" size="3"></label>
+      <button data-act="concurrency">저장</button>
+    </div>
+    <div class="bar">
+      <button data-act="enable-management">관리 모드 켜기</button>
+      <button data-act="disable-management">관리 모드 끄기</button>
+      <button data-act="rotate-key">관리 응답 키 교체</button>
+      <span id="keyState" class="quiet"></span>
+    </div>
+    <p class="quiet">기존 BAT(색칠앱_시작.bat)·번호별 ZIP 다운로드는 동시 다운로드 제한 밖입니다.</p>
+    <div id="approvedDetail" class="detail"></div>
+    <div id="task" class="detail"></div>
+    <div id="jobs" class="detail"></div>
+  </details>
+
+  <section class="bar" aria-label="필터">
+    <span>보기:</span>
+    <label><input type="radio" name="filter" value="all" checked> 전체</label>
+    <label><input type="radio" name="filter" value="progress"> 받는 중</label>
+    <label><input type="radio" name="filter" value="failed"> 실패</label>
+    <label><input type="radio" name="filter" value="offline"> 미접속</label>
+    <label><input type="radio" name="filter" value="duplicate"> 번호 중복</label>
+    <label><input type="checkbox" id="checkAll"> 모두 선택</label>
+  </section>
+
+  <table>
+    <thead><tr><th></th><th>번호</th><th>런처</th><th>색칠 앱</th><th>게임</th><th>게임 접속</th><th>현재 상태</th><th>마지막 보고</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+</body>
+</html>

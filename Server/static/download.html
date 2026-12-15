@@ -29,6 +29,26 @@
 </head>
 <body>
 <main>
+  <!-- 지시서 042: 런처가 있으면 이것 하나로 색칠 앱·게임을 받고 업데이트한다 -->
+  <div id="launcher" class="hidden">
+    <h1>런처 받기 (추천)</h1>
+    <p class="lead">런처 하나로 색칠 앱과 게임을 받고, 선생님이 승인한 새 버전으로 알아서 바꿉니다.</p>
+    <section>
+      <label>이 PC 번호</label>
+      <div class="ids" id="launcherIds"></div>
+    </section>
+    <section>
+      <label>받은 뒤 (선생님)</label>
+      <ol>
+        <li>zip에서 <b>PaintWorldLauncher</b> 폴더를 빈 곳(예: 바탕 화면)에 풉니다. 아직 실행하지 않습니다.</li>
+        <li>그 폴더에서 PowerShell을 열고 <code>Get-FileHash -Algorithm SHA256 -LiteralPath .\PaintWorldLauncher.exe</code> 결과를 <b>서버 PC 관리 화면</b>(또는 승인 때 출력된 값)의 64자리 SHA-256과 대조합니다. 이 페이지와 같은 경로로 받은 값만 믿지 마세요. 다르면 실행하지 말고 다시 받습니다.</li>
+        <li><b>PaintWorldLauncher.exe</b>를 실행합니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
+        <li>첫 화면의 설치 확인 코드·서버 주소·PC 번호를 확인하고 관리자 코드를 넣어 <b>확인</b>합니다. 바탕 화면에 런처·앱 바로가기가 생깁니다.</li>
+      </ol>
+      <p class="quiet">아래 색칠 앱·게임 zip과 색칠앱_시작.bat은 런처 없는 PC용으로 그대로 쓸 수 있습니다.</p>
+    </section>
+  </div>
+
   <h1>색칠 앱 받기</h1>
   <p class="lead">이 PC의 번호를 누르면 번호와 서버 주소가 미리 설정된 색칠 앱(zip)을 받습니다.</p>
 
@@ -111,6 +131,18 @@
   }).catch(() => {
     document.getElementById("gameInfo").textContent = "게임 정보를 읽지 못했습니다.";
   });
+
+  fetch("/api/launcher").then(r => {
+    if (!r.ok) return;
+    const box = document.getElementById("launcherIds");
+    for (let n = 1; n <= 20; n++) {
+      const a = document.createElement("a");
+      a.href = `/download/Launcher_${n}.zip`;
+      a.textContent = n;
+      box.appendChild(a);
+    }
+    document.getElementById("launcher").classList.remove("hidden");
+  }).catch(() => {});
 
   fetch("/api/paintapp").then(r => r.json()).then(info => {
     const el = document.getElementById("info");

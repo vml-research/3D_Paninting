@@ -51,3 +51,8 @@ Thumbs.db
 
 # Blender 자동 백업
 *.blend1
+
+# 학생 PC 런처 (C#, 지시서 042)
+!Launcher/**/*.csproj
+Launcher/**/bin/
+Launcher/**/obj/

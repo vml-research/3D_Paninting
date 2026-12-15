@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 학생 PC 런처 (지시서 042·043): 외부 DLL 없는 exe 하나. 빌드는 build.ps1 (배포 공개키를 넣는다). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PaintWorldLauncher</AssemblyName>
+    <RootNamespace>PaintWorld.Launcher</RootNamespace>
+    <Nullable>disable</Nullable>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TrustFile Condition="'$(TrustFile)' == ''">$(MSBuildThisFileDirectory)trust\release-public.json</TrustFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Tests/**" />
+    <None Remove="Tests/**" />
+    <EmbeddedResource Include="$(TrustFile)" Condition="Exists('$(TrustFile)')" LogicalName="release-public.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PaintWorldLauncher.Tests" />
+  </ItemGroup>
+</Project>

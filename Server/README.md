@@ -55,8 +55,25 @@
 | GET | `/download/PaintApp_base.zip` | 자동 업데이트용 공용 색칠 앱(`config.json`·bat·ps1 없음, `version.txt` = `/api/paintapp`의 `version`). 빌드가 없으면 404 |
 | GET | `/api/gameclient` | 게임(VR 앱 데스크톱 클라이언트) 빌드 정보 (`available`, `sizeMB`, `builtAt`) |
 | GET | `/download/GameClient_{n}.zip` | 지시서 022: PC 번호 n용 게임. 빌드 폴더 기본 `../../PaintWorld/Builds/WindowsClient`(`--gameclient-dir`), zip 안 `PaintWorldGame/게임_시작.bat` = `-client -serverIp {요청한 호스트} -httpPort {포트} -characterId n` 창 모드 1600×900. 빌드 폴더의 `.bat`·`.log`·`*_DoNotShip`은 빼고, 캐시 `data/dist_game/`. 빌드가 없으면 404 |
+| GET | `/api/launcher` | 지시서 042: 승인된 런처 배포 목록 `{payload, signature}` (배포 키 서명, `no-store`). 승인이 없으면 404 |
+| GET | `/download/launcher/{releaseId}/{파일}` | 승인 목록에 든 파일만 (런처 EXE·`PaintApp_base.zip`·`GameClient_base.zip`). 관리 모드에서는 `?device=&grant=` 허가가 있어야 하고 동시 전송 수를 센다(없으면 403, 넘치면 429) |
+| GET | `/download/Launcher_{n}.zip` | PC 번호 n(1~99)용 런처: `PaintWorldLauncher/PaintWorldLauncher.exe` + `launcher.json`(요청한 서버 주소·번호·관리자 코드 해시). 승인이 없으면 404 |
+| POST | `/api/launcher/register` · `/api/launcher/report` | 지시서 043: 기기 키로 서명한 등록·5초 보고. 응답은 관리 응답 키로 서명. 관리 모드가 아니면 409, 관리 키가 맞지 않으면 503 |
+| GET / POST | `/launcher/manage` · `/api/launcher/manage/status` · `/api/launcher/manage/action` | 서버 PC 루프백 전용 관리 화면(등록 승인·업데이트·체험 단계·고정·배포 준비/승인). action은 `X-CSRF-Token`과 같은 출처만 |
 
 이전 API(`POST /api/texture`, `GET /textures/{id}.png`, `GET /api/players`)는 색칠 앱이 `/api/character`로 옮겼으므로 지울 예정입니다 (`load_test.py`를 새 API로 바꾼 뒤).
+
+### 학생 PC 런처 (지시서 042·043)
+
+학생 PC는 런처(`Launcher/`, C# WinForms net48, exe 하나)로 운영자가 승인한 색칠 앱·게임만 받아 실행합니다. 기존 번호별 ZIP·`색칠앱_시작.bat`은 런처 없는 PC용으로 그대로 둡니다.
+
+1. **배포 키 (서버 PC에서 한 번):** `uv run python launcher_release.py keygen` → 개인키 `%USERPROFILE%\.paintworld\launcher-release-key.pem`(저장소·`data/` 밖, 오프라인 매체에 따로 보관), 공개키는 `Launcher/trust/release-public.json`에 씁니다. 공개키를 커밋한 뒤 런처를 빌드합니다. 키를 잃으면 이미 설치한 런처가 새 승인 목록을 받지 못합니다.
+2. **런처 빌드:** `Launcher\build.ps1` (.NET SDK 필요) → `Builds/Launcher/PaintWorldLauncher.exe` + `release-key.fingerprint`·`launcher-build.json`. 테스트: `cd Launcher\Tests; dotnet test` (서명 픽스처는 `cd Server; uv run python ../Launcher/Tests/make_fixtures.py`로 다시 만듦).
+3. **배포 준비·승인:** `uv run python launcher_release.py prepare --notes "변경 내용"` → 후보 확인(`list`) → `LAUNCHER_ADMIN_CODE`(런처 관리자 코드, 처음 한 번)를 정하고 `approve <releaseId>`. 승인은 번호(`revision`)를 하나 올리고, 런처 EXE 전체 SHA-256과 설치 확인 코드(`ABCD-1234`)를 출력하며, `%USERPROFILE%\.paintworld\launcher-backups\r{번호}`에 비공개 백업을 남깁니다. `verify`로 이력 서명을, `backup`/`restore`로 서버 이전을 합니다(같은 배포 키·더 큰 번호만).
+4. **학생 PC 설치:** `/download`의 [런처 받기]에서 번호별 zip → EXE 해시를 서버 PC 값과 대조 → 실행 → 첫 화면의 코드·주소·번호 확인 후 관리자 코드로 [확인].
+5. **관리 모드 (043):** 서버 PC 브라우저 `http://127.0.0.1:8081/launcher/manage` → [설정 · 관리 모드 · 승인 상세]에서 [관리 모드 켜기](관리 응답 키 `data/launcher/management-key.pem` 생성) → 관리 지원 런처가 든 후보를 [배포 승인]. 그다음 런처는 등록 코드를 보여 주고, 운영자가 등록 창을 열어 일괄 승인합니다. 업데이트는 [전체/선택 업데이트]로 동시 4대(1~20)씩, 체험 단계(준비/색칠/게임/자유)와 [행사 버전 고정]으로 학생 실행을 제한합니다. 관리 모드를 켠 뒤 끄거나 키를 바꾸면 다시 승인해야 런처가 따라옵니다.
+
+`data/launcher/`(승인 이력·관리 키·기기 등록)는 배포 묶음에 넣지 않습니다.
 
 ### 사진 → AI 3D 운영
 

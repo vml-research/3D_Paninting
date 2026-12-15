@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>PaintWorldLauncher.Tests</AssemblyName>
+    <!-- 테스트에는 서명 픽스처의 테스트 공개키를 넣는다 (실제 배포 키 아님) -->
+    <TrustFile>$(MSBuildThisFileDirectory)fixtures\trust.json</TrustFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PaintWorldLauncher.csproj" AdditionalProperties="TrustFile=$(TrustFile)" />
+    <None Include="fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+</Project>
