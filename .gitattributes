@@ -12,3 +12,4 @@
 *.jpg binary
 *.glb binary
 *.bat text eol=crlf
+*.blend binary

@@ -75,7 +75,7 @@
 ## 기본 장식 ID
 
 `Packages/com.wonju.character-shared/Runtime/AccessoryDatabase.asset`이 정본이고, 서버 검사용 사본은 `item_ids.json`입니다 (Unity 메뉴 Tools > Character > Export Accessory IDs).
-지금 프리팹은 기본 도형으로 만든 **임시 모델**입니다. 실제 모델로 바꿀 때 `itemId`는 그대로 둡니다.
+`hat_01`~`wand_01`은 기본 도형으로 만든 **임시 모델**이고, 그 밖의 장식은 Blender에서 만들어 가져온 모델입니다 (README의 "장식 만들기"). 임시 모델을 실제 모델로 바꿀 때 `itemId`는 그대로 둡니다.
 
 | itemId | 이름 | 붙일 수 있는 본 (첫 번째가 처음 붙는 본) |
 | --- | --- | --- |
@@ -84,5 +84,24 @@
 | `backpack_01` | 가방 | `Chest`, `Hips` |
 | `crown_01` | 왕관 | `Head` |
 | `wand_01` | 요술봉 | `Right_Hand_Socket`, `Left_Hand_Socket` |
+| `cat_ears_01` | 고양이 귀 | `Head` |
+| `dog_ears_01` | 강아지 귀 | `Head` |
+| `bunny_ears_01` | 토끼 귀 | `Head` |
+| `bear_ears_01` | 곰 귀 | `Head` |
+| `santa_hat_01` | 산타 모자 | `Head` |
+| `reindeer_antlers_01` | 루돌프 | `Head` |
+| `halo_01` | 천사 고리 | `Head` |
+| `devil_horns_01` | 악마 뿔 | `Head` |
+| `cat_tail_01` | 고양이 꼬리 | `Hips` |
+| `devil_tail_01` | 악마 꼬리 | `Hips` |
+| `dog_tail_01` | 강아지 꼬리 | `Hips` |
+| `fox_tail_01` | 여우 꼬리 | `Hips` |
+| `scarf_01` | 목도리 | `Chest` |
+| `candy_cane_01` | 사탕 지팡이 | `Right_Hand_Socket`, `Left_Hand_Socket` |
+| `balloon_01` | 풍선 | `Right_Hand_Socket`, `Left_Hand_Socket` |
+| `flower_01` | 꽃 | `Right_Hand_Socket`, `Left_Hand_Socket` |
+| `ice_cream_01` | 아이스크림 | `Right_Hand_Socket`, `Left_Hand_Socket` |
 
-프리팹 규칙: 루트 원점이 본에 붙는 지점, 렌더러 1개(재질별 서브메쉬), 콜라이더 없음, 셰이더 `Wonju/CharacterPaint`.
+프리팹 규칙: 루트 원점이 본에 붙는 지점, 렌더러 1개(재질별 서브메쉬), 콜라이더 없음, 셰이더 `Wonju/CharacterPaint`, 재질은 팔레트(`Accessories/Materials/Accessory_*.mat`)만.
+
+DB 항목의 `category`(head·body·tail·wings·hand), `icon`(목록 썸네일), `price`(코인 가격)는 앱 화면용이며 캐릭터 JSON에는 들어가지 않습니다. 색칠 앱은 회차마다 코인 100개를 주고 같은 장식을 두 번 달지 못하게 하지만, 이 둘은 아직 규약 검사(`Sanitize`)에 들어 있지 않습니다. 새 `itemId`가 생기면 `samples/expected.json`의 `knownItems`에도 추가합니다.

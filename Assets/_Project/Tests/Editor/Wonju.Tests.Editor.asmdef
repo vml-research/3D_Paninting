@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Wonju.CharacterShared",
+        "Wonju.CharacterShared.Editor",
         "Wonju.PaintApp"
     ],
     "includePlatforms": [

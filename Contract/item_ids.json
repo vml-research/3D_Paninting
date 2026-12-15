@@ -43,6 +43,129 @@
                 "Right_Hand_Socket",
                 "Left_Hand_Socket"
             ]
+        },
+        {
+            "itemId": "cat_ears_01",
+            "displayName": "고양이 귀",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "dog_ears_01",
+            "displayName": "강아지 귀",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "bunny_ears_01",
+            "displayName": "토끼 귀",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "bear_ears_01",
+            "displayName": "곰 귀",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "santa_hat_01",
+            "displayName": "산타 모자",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "reindeer_antlers_01",
+            "displayName": "루돌프",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "halo_01",
+            "displayName": "천사 고리",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "devil_horns_01",
+            "displayName": "악마 뿔",
+            "allowedBones": [
+                "Head"
+            ]
+        },
+        {
+            "itemId": "cat_tail_01",
+            "displayName": "고양이 꼬리",
+            "allowedBones": [
+                "Hips"
+            ]
+        },
+        {
+            "itemId": "devil_tail_01",
+            "displayName": "악마 꼬리",
+            "allowedBones": [
+                "Hips"
+            ]
+        },
+        {
+            "itemId": "dog_tail_01",
+            "displayName": "강아지 꼬리",
+            "allowedBones": [
+                "Hips"
+            ]
+        },
+        {
+            "itemId": "fox_tail_01",
+            "displayName": "여우 꼬리",
+            "allowedBones": [
+                "Hips"
+            ]
+        },
+        {
+            "itemId": "scarf_01",
+            "displayName": "목도리",
+            "allowedBones": [
+                "Chest"
+            ]
+        },
+        {
+            "itemId": "balloon_01",
+            "displayName": "풍선",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ]
+        },
+        {
+            "itemId": "candy_cane_01",
+            "displayName": "사탕 지팡이",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ]
+        },
+        {
+            "itemId": "flower_01",
+            "displayName": "꽃",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ]
+        },
+        {
+            "itemId": "ice_cream_01",
+            "displayName": "아이스크림",
+            "allowedBones": [
+                "Right_Hand_Socket",
+                "Left_Hand_Socket"
+            ]
         }
     ]
 }

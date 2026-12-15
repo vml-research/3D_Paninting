@@ -16,6 +16,10 @@ namespace Wonju.CharacterShared
         {
             public string itemId;
             public string displayName;
+            [Tooltip("꾸미기 목록의 분류: head, body, tail, wings, hand")]
+            public string category;
+            [Tooltip("코인 가격. 분류별로 날개 > 머리 > 몸·꼬리·손 (AccessoryImportTests가 검사). 캐릭터 JSON에는 들어가지 않습니다.")]
+            [Min(0)] public int price;
             public GameObject prefab;
             public Sprite icon;
             [Tooltip("색칠 앱에서 이 장식을 붙일 수 있는 본. 첫 번째가 처음 붙는 본입니다.")]
