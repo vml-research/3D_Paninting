@@ -27,7 +27,7 @@ namespace Wonju.Tests
             public Item[] items = Array.Empty<Item>();
         }
 
-        static AccessoryDatabase Db => AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryPlaceholderBuilder.DatabasePath);
+        static AccessoryDatabase Db => AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryIdExporter.DatabasePath);
 
         [Test]
         public void ManifestItemsAreInDatabase()
@@ -97,6 +97,29 @@ namespace Wonju.Tests
         {
             foreach (var d in Db.Items)
                 Assert.IsNotNull(d.icon, $"{d.itemId}: 썸네일 없음. Tools > Character > Render Accessory Icons를 실행하세요.");
+        }
+
+        [Test]
+        public void EveryItemIsBlenderModel()
+        {
+            foreach (var d in Db.Items)
+                Assert.IsTrue(AccessoryImporter.IsImported(d), $"{d.itemId}: Blender에서 가져온 모델이 아닙니다");
+        }
+
+        // 처음 5종은 기본 도형 임시 모델이던 시절의 처음 자리. 이미 저장된 캐릭터 파일의 pos·rot가 이 원점·축을 기준으로 하므로
+        // 모델을 다시 만들어도 바뀌면 안 됩니다 (drafts.py의 LEGACY).
+        [TestCase("hat_01", "Head", 0f, 0.25f, 0f, 0f, 0f, 0f)]
+        [TestCase("glasses_01", "Head", 0f, 0.14f, 0.16f, 0f, 0f, 0f)]
+        [TestCase("backpack_01", "Chest", 0f, 0.07f, -0.1f, 0f, 0f, 0f)]
+        [TestCase("crown_01", "Head", 0f, 0.27f, 0f, 0f, 0f, 0f)]
+        [TestCase("wand_01", "Right_Hand_Socket", 0f, 0f, 0f, 90f, 0f, 0f)]
+        public void LegacyItemsKeepTheirPlacement(string itemId, string bone, float px, float py, float pz, float rx, float ry, float rz)
+        {
+            var d = Db.Find(itemId);
+            Assert.IsNotNull(d, itemId);
+            Assert.AreEqual(bone, d.allowedBones[0], $"{itemId}: 처음 붙는 본");
+            Assert.Less(Vector3.Distance(new Vector3(px, py, pz), d.defaultPosition), 0.002f, $"{itemId}: 처음 자리 {d.defaultPosition}");
+            Assert.Less(Quaternion.Angle(Quaternion.Euler(rx, ry, rz), Quaternion.Euler(d.defaultRotation)), 0.5f, $"{itemId}: 처음 회전 {d.defaultRotation}");
         }
     }
 }

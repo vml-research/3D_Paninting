@@ -40,6 +40,48 @@
       ]
     },
     {
+      "itemId": "backpack_01",
+      "displayName": "가방",
+      "category": "body",
+      "bones": [
+        "Chest",
+        "Hips"
+      ],
+      "position": [
+        0.0,
+        0.53006,
+        -0.1023
+      ],
+      "rotation": [
+        -0.031866,
+        0.0,
+        0.0,
+        0.999492
+      ],
+      "materials": [
+        "Blue",
+        "Yellow",
+        "Dark"
+      ],
+      "triangles": 504,
+      "boundsMin": [
+        -0.1,
+        -0.11,
+        -0.103
+      ],
+      "boundsMax": [
+        0.1,
+        0.139,
+        0.0
+      ],
+      "support": [
+        0.16784,
+        0.25184,
+        0.16784,
+        0.16784
+      ]
+    },
+    {
       "itemId": "balloon_01",
       "displayName": "풍선",
       "category": "hand",
@@ -322,6 +364,46 @@
       ]
     },
     {
+      "itemId": "crown_01",
+      "displayName": "왕관",
+      "category": "head",
+      "bones": [
+        "Head"
+      ],
+      "position": [
+        0.0,
+        0.98254,
+        -0.00195
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Gold",
+        "Red"
+      ],
+      "triangles": 700,
+      "boundsMin": [
+        -0.08797,
+        -0.004,
+        -0.08179
+      ],
+      "boundsMax": [
+        0.08797,
+        0.091,
+        0.09059
+      ],
+      "support": [
+        0.19957,
+        0.21075,
+        0.11825,
+        0.19957
+      ]
+    },
+    {
       "itemId": "devil_horns_01",
       "displayName": "악마 뿔",
       "category": "head",
@@ -601,6 +683,45 @@
       ]
     },
     {
+      "itemId": "glasses_01",
+      "displayName": "안경",
+      "category": "head",
+      "bones": [
+        "Head"
+      ],
+      "position": [
+        0.0,
+        0.85254,
+        0.15805
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Dark"
+      ],
+      "triangles": 624,
+      "boundsMin": [
+        -0.15645,
+        -0.0375,
+        -0.17955
+      ],
+      "boundsMax": [
+        0.15636,
+        0.0375,
+        0.00581
+      ],
+      "support": [
+        0.10391,
+        0.34436,
+        0.10391,
+        0.10391
+      ]
+    },
+    {
       "itemId": "halo_01",
       "displayName": "천사 고리",
       "category": "head",
@@ -637,6 +758,46 @@
         0.21132,
         0.05132,
         0.20842
+      ]
+    },
+    {
+      "itemId": "hat_01",
+      "displayName": "모자",
+      "category": "head",
+      "bones": [
+        "Head"
+      ],
+      "position": [
+        0.0,
+        0.96254,
+        -0.00195
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "materials": [
+        "Red",
+        "Cream"
+      ],
+      "triangles": 448,
+      "boundsMin": [
+        -0.176,
+        -0.006,
+        -0.176
+      ],
+      "boundsMax": [
+        0.176,
+        0.124,
+        0.176
+      ],
+      "support": [
+        0.24842,
+        0.24842,
+        0.24734,
+        0.24842
       ]
     },
     {
@@ -799,6 +960,47 @@
         0.18834,
         0.27057,
         0.18257
+      ]
+    },
+    {
+      "itemId": "wand_01",
+      "displayName": "요술봉",
+      "category": "hand",
+      "bones": [
+        "Right_Hand_Socket",
+        "Left_Hand_Socket"
+      ],
+      "position": [
+        0.40296,
+        0.56601,
+        -0.00765
+      ],
+      "rotation": [
+        -0.0,
+        -0.707107,
+        -0.0,
+        0.707107
+      ],
+      "materials": [
+        "Purple",
+        "Yellow"
+      ],
+      "triangles": 256,
+      "boundsMin": [
+        -0.011,
+        -0.056,
+        -0.04755
+      ],
+      "boundsMax": [
+        0.011,
+        0.25,
+        0.04755
+      ],
+      "support": [
+        0.268,
+        0.268,
+        0.06397,
+        0.268
       ]
     }
   ]

@@ -27,8 +27,8 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 6b323e097fba7e14c920a1c04dfbd529, type: 3}
     allowedBones:
     - Head
-    defaultPosition: {x: 0, y: 0.25, z: 0}
-    defaultRotation: {x: 0, y: 0, z: 0}
+    defaultPosition: {x: -0, y: 0.25, z: 0}
+    defaultRotation: {x: 0, y: -0, z: 0}
     defaultScale: 1
   - itemId: glasses_01
     displayName: "\uC548\uACBD"
@@ -38,8 +38,8 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 06a475c8c4f62fb479bca73b4583abfc, type: 3}
     allowedBones:
     - Head
-    defaultPosition: {x: 0, y: 0.14, z: 0.16}
-    defaultRotation: {x: 0, y: 0, z: 0}
+    defaultPosition: {x: -0, y: 0.14, z: 0.16}
+    defaultRotation: {x: 0, y: -0, z: 0}
     defaultScale: 1
   - itemId: backpack_01
     displayName: "\uAC00\uBC29"
@@ -50,7 +50,7 @@ MonoBehaviour:
     allowedBones:
     - Chest
     - Hips
-    defaultPosition: {x: 0, y: 0.07, z: -0.1}
+    defaultPosition: {x: -0, y: 0.07, z: -0.1}
     defaultRotation: {x: 0, y: 0, z: 0}
     defaultScale: 1
   - itemId: crown_01
@@ -61,8 +61,8 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 71e6ab070eec0ed4092acffc13fdb494, type: 3}
     allowedBones:
     - Head
-    defaultPosition: {x: 0, y: 0.27, z: 0}
-    defaultRotation: {x: 0, y: 0, z: 0}
+    defaultPosition: {x: -0, y: 0.27, z: 0}
+    defaultRotation: {x: 0, y: -0, z: 0}
     defaultScale: 1
   - itemId: wand_01
     displayName: "\uC694\uC220\uBD09"
@@ -73,7 +73,7 @@ MonoBehaviour:
     allowedBones:
     - Right_Hand_Socket
     - Left_Hand_Socket
-    defaultPosition: {x: 0, y: 0, z: 0}
+    defaultPosition: {x: -0, y: 0, z: -0}
     defaultRotation: {x: 90, y: 0, z: 0}
     defaultScale: 1
   - itemId: cat_ears_01

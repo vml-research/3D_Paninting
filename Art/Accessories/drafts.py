@@ -248,9 +248,13 @@ def ear_pair(bm: bmesh.types.BMesh, body: "Body", spread_deg: float, lean_deg: f
 
 
 def finish(name: str, bm: bmesh.types.BMesh, origin: Vector, materials: list[str],
-           display_name: str, bones: list[str], category: str, sharp_angle: float = 50.0) -> bpy.types.Object:
-    """bmesh(월드 좌표)를 원점 origin인 장식 오브젝트로 만듭니다."""
+           display_name: str, bones: list[str], category: str, sharp_angle: float = 50.0,
+           rotation: Matrix | None = None) -> bpy.types.Object:
+    """bmesh(월드 좌표)를 원점 origin인 장식 오브젝트로 만듭니다.
+    rotation(월드 회전)을 주면 오브젝트를 그만큼 돌려 두고 메시는 그 로컬 좌표로 바꿉니다 (예전 자리·회전을 그대로 쓸 때)."""
     bmesh.ops.translate(bm, verts=bm.verts, vec=-origin)
+    if rotation is not None:
+        bmesh.ops.transform(bm, matrix=rotation.transposed().to_4x4(), verts=bm.verts)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for e in bm.edges:
         e.smooth = not (e.is_manifold and e.calc_face_angle(0.0) > math.radians(sharp_angle))
@@ -270,6 +274,9 @@ def finish(name: str, bm: bmesh.types.BMesh, origin: Vector, materials: list[str
         mesh.materials.append(ac.palette_material(m))
     obj = bpy.data.objects.new(name, mesh)
     obj.location = origin
+    if rotation is not None:
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = rotation.to_quaternion()
     obj["wonju_name"] = display_name
     obj["wonju_bones"] = ",".join(bones)
     obj["wonju_category"] = category
@@ -676,6 +683,146 @@ def butterfly_wings_01(body: Body) -> bpy.types.Object:
     return finish("butterfly_wings_01", bm, root, ["Purple", "Pink", "Yellow"], "나비 날개", ["Chest"], "wings")
 
 
+# ───────────────────────── 예전 임시 장식 5종 (단계 4) ─────────────────────────
+# 이미 저장된 캐릭터 파일의 pos·rot는 예전 기본 도형 임시 장식의 원점·축을 기준으로 합니다.
+# 새 모델도 원점과 회전을 그 자리에 맞춰야 예전 파일을 열었을 때 같은 곳에 같은 방향으로 놓입니다.
+# 값은 Unity에서 잰 처음 자리 (캐릭터 기준 Unity 좌표의 원점, 회전 행렬 행 단위).
+IDENTITY = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+LEGACY = {
+    "hat_01": ((0.0, 0.96254, -0.00195), IDENTITY),
+    "glasses_01": ((0.0, 0.85254, 0.15805), IDENTITY),
+    "backpack_01": ((0.0, 0.53006, -0.1023), ((1.0, 0.0, 0.0), (0.0, 0.99797, 0.0637), (0.0, -0.0637, 0.99797))),
+    "crown_01": ((0.0, 0.98254, -0.00195), IDENTITY),
+    "wand_01": ((0.40296, 0.56601, -0.00765), ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0))),
+}
+
+
+def legacy_frame(item_id: str) -> tuple[Vector, Matrix]:
+    """예전 임시 장식의 원점과 회전 (Blender 월드)."""
+    position, rows = LEGACY[item_id]
+    to_blender = ac.TO_UNITY.transposed()
+    return to_blender @ Vector(position), to_blender @ Matrix(rows) @ ac.TO_UNITY
+
+
+def place_local(bm: bmesh.types.BMesh, origin: Vector, rotation: Matrix) -> None:
+    """장식 로컬 좌표로 만든 bmesh를 월드 자리로 옮깁니다 (finish가 다시 로컬로 되돌림)."""
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(origin) @ rotation.to_4x4(), verts=bm.verts)
+
+
+def lathe(bm: bmesh.types.BMesh, center: Vector, profile: list[tuple[float, float]], segments: int,
+          materials: int | list[int], closed: bool = False) -> None:
+    """(반지름, 높이) 단면을 세로축(+Z) 둘레로 돌린 모양 (모자, 왕관 테). 반지름 0인 점은 꼭짓점 하나로 닫습니다."""
+    rings = []
+    for r, z in profile:
+        if r < 1e-6:
+            rings.append([bm.verts.new(center + Vector((0.0, 0.0, z)))])
+        else:
+            rings.append([bm.verts.new(center + Vector((r * math.cos(a), r * math.sin(a), z)))
+                          for a in (2 * math.pi * k / segments for k in range(segments))])
+    spans = len(rings) if closed else len(rings) - 1
+    for i in range(spans):
+        a, b = rings[i], rings[(i + 1) % len(rings)]
+        material = materials[i] if isinstance(materials, list) else materials
+        for k in range(segments):
+            k2 = (k + 1) % segments
+            if len(a) == 1:
+                face = bm.faces.new((a[0], b[k], b[k2]))
+            elif len(b) == 1:
+                face = bm.faces.new((a[k], a[k2], b[0]))
+            else:
+                face = bm.faces.new((a[k], a[k2], b[k2], b[k]))
+            face.material_index = material
+
+
+def head_radius_at(body: Body, height: float) -> float:
+    """머리(공에 가까움) 단면의 반지름."""
+    dz = height - body.head_center.z
+    return math.sqrt(max(body.head_radius ** 2 - dz * dz, 0.0))
+
+
+def hat_01(body: Body) -> bpy.types.Object:
+    """모자: 빨간 중절모 모양. 넓은 챙과 둥근 윗부분, 크림색 띠."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("hat_01")
+    crown = head_radius_at(body, origin.z) + 0.012
+    profile = [(0.0, -0.006), (0.165, -0.006), (0.176, 0.0), (0.165, 0.008), (crown + 0.003, 0.008),
+               (crown + 0.002, 0.032), (crown, 0.09), (crown - 0.012, 0.113), (crown - 0.04, 0.122), (0.0, 0.124)]
+    lathe(bm, Vector(), profile, 28, [0, 0, 0, 0, 1, 0, 0, 0, 0])
+    place_local(bm, origin, rotation)
+    return finish("hat_01", bm, origin, ["Red", "Cream"], "모자", ["Head"], "head", rotation=rotation)
+
+
+def crown_01(body: Body) -> bpy.types.Object:
+    """왕관: 금색 테 위에 끝이 둥근 뾰족한 다섯 개, 앞에 빨간 보석."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("crown_01")
+    r = head_radius_at(body, origin.z) + 0.008
+    lathe(bm, Vector(), [(r - 0.006, -0.004), (r + 0.006, -0.004), (r + 0.006, 0.034), (r - 0.006, 0.034)], 20, 0, closed=True)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        out = Vector((math.sin(a), -math.cos(a), 0.0))
+        base = out * r + Vector((0, 0, 0.03))
+        tip = out * (r + 0.006) + Vector((0, 0, 0.078))
+        tube(bm, [base, (base + tip) / 2, tip], [0.016, 0.01, 0.004], 6, 0)
+        sphere(bm, tip + Vector((0, 0, 0.004)), 0.009, 0, u=6, v=5)
+    sphere(bm, Vector((0, -(r + 0.007), 0.015)), 0.013, 1, u=10, v=8, scale=(1.0, 0.6, 1.0))
+    place_local(bm, origin, rotation)
+    return finish("crown_01", bm, origin, ["Gold", "Red"], "왕관", ["Head"], "head", rotation=rotation)
+
+
+def glasses_01(body: Body) -> bpy.types.Object:
+    """안경: 둥근 검은 테 두 개와 코 다리, 머리 옆을 따라 뒤로 가는 다리."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("glasses_01")
+    c = body.head_center
+    lens, wire = 0.032, 0.0055  # 테 굵기 지름 1.1cm
+    for side in (-1, 1):
+        center = origin + Vector((0.05 * side, 0.0, 0.0))
+        tube(bm, circle(center, Vector((0, 1, 0)), lens, 16), [wire] * 16, 6, 0, closed=True)
+        # 다리: 테 바깥 끝에서 머리 옆 표면을 0.9cm 띄워 따라 귀 쪽까지
+        z = origin.z + 0.006
+        reach = head_radius_at(body, z) + 0.009
+        start = origin + Vector((side * (0.05 + lens), 0.004, 0.006))
+        points = [start]
+        for degrees in (45, 72, 98):
+            a = math.radians(degrees)
+            points.append(Vector((c.x + side * math.sin(a) * reach, c.y - math.cos(a) * reach, z)))
+        tube(bm, spline(points, 8), [wire] * 8, 6, 0)
+    bridge = [origin + Vector((-0.05 + lens, 0.0, 0.004)), origin + Vector((0.0, -0.002, 0.014)), origin + Vector((0.05 - lens, 0.0, 0.004))]
+    tube(bm, bezier(*bridge, 5), [wire] * 5, 6, 0)
+    return finish("glasses_01", bm, origin, ["Dark"], "안경", ["Head"], "head", rotation=rotation)
+
+
+def backpack_01(body: Body) -> bpy.types.Object:
+    """가방: 등에 멘 둥근 파란 가방, 노란 앞주머니와 검은 손잡이."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("backpack_01")
+    # 가방 로컬 좌표 (원점 = 등 표면, +Y = 뒤, +Z = 위)
+    upright = frame_axes(Vector((0.0, 0.042, 0.0)), Vector((1, 0, 0)), Vector((0, 0, 1)))
+    body_outline = rounded_polygon([Vector((-0.1, -0.11)), Vector((0.1, -0.11)), Vector((0.1, 0.11)), Vector((-0.1, 0.11))], 0.05, 4)
+    slab(bm, body_outline, 0.084, upright, 0, bevel=0.018)
+    pocket = rounded_polygon([Vector((-0.07, -0.095)), Vector((0.07, -0.095)), Vector((0.07, -0.01)), Vector((-0.07, -0.01))], 0.025, 3)
+    slab(bm, pocket, 0.026, upright @ Matrix.Translation((0.0, 0.048, 0.0)), 1, bevel=0.008)
+    tube(bm, bezier(Vector((-0.035, 0.042, 0.1)), Vector((0.0, 0.042, 0.165)), Vector((0.035, 0.042, 0.1)), 7), [0.0065] * 7, 6, 2)
+    place_local(bm, origin, rotation)
+    return finish("backpack_01", bm, origin, ["Blue", "Yellow", "Dark"], "가방", ["Chest", "Hips"], "body", rotation=rotation)
+
+
+def wand_01(body: Body) -> bpy.types.Object:
+    """요술봉: 보라 막대 끝에 노란 별. 별은 손에 들었을 때 정면을 봅니다."""
+    bm = bmesh.new()
+    origin, rotation = legacy_frame("wand_01")
+    # 요술봉 로컬 좌표: 막대 = +Z, 별의 앞면 = -X (예전 임시 모델과 같은 축)
+    tube(bm, [Vector((0, 0, z)) for z in (-0.045, 0.0, 0.08, 0.16)], [0.0085, 0.0085, 0.0085, 0.008], 8, 0)
+    sphere(bm, Vector((0, 0, -0.045)), 0.011, 1, u=8, v=6)
+    star = [Vector((math.cos(a) * r, math.sin(a) * r))
+            for a, r in ((math.pi / 2 + math.pi / 5 * k, 0.05 if k % 2 == 0 else 0.023) for k in range(10))]
+    slab(bm, star, 0.018, frame_axes(Vector((0, 0, 0.2)), Vector((0, 1, 0)), Vector((0, 0, 1))), 1, bevel=0.004)
+    flat_ngons(bm)
+    place_local(bm, origin, rotation)
+    return finish("wand_01", bm, origin, ["Purple", "Yellow"], "요술봉", HAND_BONES, "hand", rotation=rotation)
+
+
 DRAFTS = {
     "cat_ears_01": cat_ears_01,
     "dog_ears_01": dog_ears_01,
@@ -697,6 +844,11 @@ DRAFTS = {
     "angel_wings_01": angel_wings_01,
     "devil_wings_01": devil_wings_01,
     "butterfly_wings_01": butterfly_wings_01,
+    "hat_01": hat_01,
+    "glasses_01": glasses_01,
+    "backpack_01": backpack_01,
+    "crown_01": crown_01,
+    "wand_01": wand_01,
 }
 
 

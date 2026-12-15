@@ -52,6 +52,7 @@ Quest VR 앱은 같은 담당자의 저장소 `JobExperienceWorld`이며, 두 �
    - 사용자 속성: `wonju_name`(목록 이름), `wonju_bones`(붙일 본, 쉼표로), `wonju_category`(head·body·tail·wings·hand).
    - 재질은 팔레트(Red·Cream·Dark·Gold·Blue·Purple·Yellow·Pink·Brown·Orange·Green)만. 면 수 예산: 머리 800, 몸·꼬리·손 1200, 날개 2000. 가장 긴 변 0.5 m 이하.
    - 간단한 모양은 초안 스크립트로 만들 수 있습니다: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/drafts.py -- cat_ears_01` (있는 장식은 건너뜀, 다시 만들려면 `--force`)
+   - `hat_01`·`glasses_01`·`backpack_01`·`crown_01`·`wand_01`은 예전 임시 모델의 원점·회전(`drafts.py`의 `LEGACY`)을 그대로 씁니다. 이미 저장된 캐릭터 파일의 `pos`·`rot`가 그 자리를 기준으로 하므로 바꾸지 마세요 (`AccessoryImportTests`가 검사).
 3. 내보내기: `blender -b Art/Accessories/accessories.blend --python Art/Accessories/export_accessories.py` → `Runtime/Accessories/Models/`에 FBX와 `accessories.json`. 규격을 어긴 장식이 있으면 이유를 보여 주고 실패합니다.
 4. Unity에서 **Tools > Character > Import Accessories (Blender)**: 축·좌우·면 수·재질을 다시 검사하고 프리팹, DB 항목(처음 자리 포함), 썸네일, `Contract/item_ids.json`을 만듭니다.
 5. 새 `itemId`는 `Contract/samples/expected.json`의 `knownItems`와 `Contract/CONTRACT.md` 표에 추가하고, 테스트(`AccessoryImportTests`)를 돌린 뒤 VR 앱에서 머리·몸에 맞게 붙는지 확인합니다.

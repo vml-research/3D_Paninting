@@ -75,7 +75,7 @@
 ## 기본 장식 ID
 
 `Packages/com.wonju.character-shared/Runtime/AccessoryDatabase.asset`이 정본이고, 서버 검사용 사본은 `item_ids.json`입니다 (Unity 메뉴 Tools > Character > Export Accessory IDs).
-`hat_01`~`wand_01`은 기본 도형으로 만든 **임시 모델**이고, 그 밖의 장식은 Blender에서 만들어 가져온 모델입니다 (README의 "장식 만들기"). 임시 모델을 실제 모델로 바꿀 때 `itemId`는 그대로 둡니다.
+모든 장식은 Blender에서 만들어 가져온 모델입니다 (README의 "장식 만들기"). `hat_01`~`wand_01`은 처음에 기본 도형 임시 모델이었고, 실제 모델로 바꿀 때 `itemId`와 원점·축을 그대로 두어 예전에 저장한 `pos`·`rot`가 같은 자리를 가리킵니다.
 
 | itemId | 이름 | 붙일 수 있는 본 (첫 번째가 처음 붙는 본) |
 | --- | --- | --- |

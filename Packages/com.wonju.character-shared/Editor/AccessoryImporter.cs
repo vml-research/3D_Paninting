@@ -102,7 +102,7 @@ namespace Wonju.CharacterShared.Editor
         [MenuItem("Tools/Character/Render Accessory Icons")]
         static void RenderIconsMenu()
         {
-            var db = AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryPlaceholderBuilder.DatabasePath);
+            var db = AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryIdExporter.DatabasePath);
             int count = 0;
             var items = db.Items.ToList();
             foreach (var d in items)
@@ -117,7 +117,7 @@ namespace Wonju.CharacterShared.Editor
             if (!File.Exists(ManifestPath))
                 return $"[AccessoryImporter] {ManifestPath}가 없습니다. Blender에서 export_accessories.py를 먼저 실행하세요.";
             var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText(ManifestPath));
-            var db = AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryPlaceholderBuilder.DatabasePath);
+            var db = AssetDatabase.LoadAssetAtPath<AccessoryDatabase>(AccessoryIdExporter.DatabasePath);
             var character = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterPrefabPath);
             Directory.CreateDirectory(Path.GetFullPath(IconsDir));
 
@@ -150,7 +150,7 @@ namespace Wonju.CharacterShared.Editor
             }
             db.SetItems(items);
             AssetDatabase.SaveAssets();
-            AccessoryPlaceholderBuilder.ExportItemIds(db);
+            AccessoryIdExporter.ExportItemIds(db);
 
             var report = new StringBuilder($"[AccessoryImporter] 가져옴 {done.Count}개: {string.Join(", ", done)}");
             if (skipped.Count > 0)
@@ -249,7 +249,7 @@ namespace Wonju.CharacterShared.Editor
                 return null;
             }
 
-            // 3. 프리팹: 렌더러 1개 (임시 장식과 같은 구조)
+            // 3. 프리팹: 렌더러 1개
             var go = new GameObject(item.itemId);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterials = materials;
